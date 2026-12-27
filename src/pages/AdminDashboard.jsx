@@ -54,6 +54,10 @@ export default function AdminDashboard() {
     service: 'All'
   });
 
+  /* ---------- PARTNER ACCOUNTS & PRODUCTS STATE ---------- */
+  const [partnerAccounts, setPartnerAccounts] = useState([]);
+  const [partnerProducts, setPartnerProducts] = useState([]);
+
   /* ---------- INQUIRY STATE ---------- */
   const [inquiries, setInquiries] = useState([]);
   const [search, setSearch] = useState('');
@@ -227,6 +231,24 @@ export default function AdminDashboard() {
     }
   };
 
+  const fetchPartnerAccounts = async () => {
+    try {
+      const res = await API.get('/api/admin/partner-accounts');
+      setPartnerAccounts(res.data.data || []);
+    } catch (err) {
+      console.error('Partner accounts fetch error:', err);
+    }
+  };
+
+  const fetchPartnerProducts = async () => {
+    try {
+      const res = await API.get('/api/admin/partner-products');
+      setPartnerProducts(res.data.data || []);
+    } catch (err) {
+      console.error('Partner products fetch error:', err);
+    }
+  };
+
   const fetchAnalytics = async () => {
     try {
       const res = await API.get(`/api/admin/analytics?range=${range}`);
@@ -352,6 +374,8 @@ export default function AdminDashboard() {
   useEffect(() => {
     if (activeTab === 'dashboard' && canAccess('inquiries')) fetchInquiries();
     else if (activeTab === 'businesses' && canAccess('businesses')) fetchBusinesses();
+    else if (activeTab === 'partnerAccounts') fetchPartnerAccounts();
+    else if (activeTab === 'partnerProducts') fetchPartnerProducts();
     else if (activeTab === 'blogs' && canAccess('blogs')) fetchBlogs();
     else if (activeTab === 'reports' && canAccess('reports')) fetchReports();
     else if (activeTab === 'comments' && canAccess('comments')) fetchComments();
@@ -373,6 +397,34 @@ export default function AdminDashboard() {
   const handleLogout = () => {
     localStorage.removeItem('adminToken');
     navigate('/admin/login');
+  };
+
+  const handleDeletePartnerAccount = async (id, userId) => {
+    if (!window.confirm(`Are you sure you want to delete Partner ID "${userId}"?`)) return;
+    try {
+      const res = await API.delete(`/api/admin/partner-accounts/${id}`);
+      if (res.data.success) {
+        setPartnerAccounts((prev) => prev.filter((acc) => acc._id !== id));
+        setActionStatus(`Partner ID "${userId}" deleted successfully!`);
+        setTimeout(() => setActionStatus(''), 3000);
+      }
+    } catch (err) {
+      alert(err.response?.data?.message || 'Error deleting partner account');
+    }
+  };
+
+  const handleDeletePartnerProduct = async (id, productName) => {
+    if (!window.confirm(`Are you sure you want to delete product "${productName}"?`)) return;
+    try {
+      const res = await API.delete(`/api/admin/partner-products/${id}`);
+      if (res.data.success) {
+        setPartnerProducts((prev) => prev.filter((p) => p._id !== id));
+        setActionStatus(`Product "${productName}" deleted successfully!`);
+        setTimeout(() => setActionStatus(''), 3000);
+      }
+    } catch (err) {
+      alert(err.response?.data?.message || 'Error deleting partner product');
+    }
   };
 
   const handleStatusChange = async (inquiryId, newStatus) => {
@@ -511,10 +563,8 @@ export default function AdminDashboard() {
     try {
       let res;
       try {
-        // First try PATCH endpoint
         res = await API.patch(`/api/admin/blogs/${blogId}/status`, { status: nextStatus });
       } catch (patchErr) {
-        // Fallback to standard PUT update if PATCH route is not defined on backend
         if (patchErr.response?.status === 404) {
           res = await API.put(`/api/admin/blogs/${blogId}`, { status: nextStatus });
         } else {
@@ -928,7 +978,7 @@ export default function AdminDashboard() {
           font-size: 0.82rem; outline: none; cursor: pointer; font-weight: 600; text-align: left;
         }
 
-        /* 🔵 SOLID BLUE ACCENT FOR SELECT CATEGORY */
+        /* SOLID BLUE ACCENT FOR SELECT CATEGORY */
         .select-category-blue {
           background: #eff6ff !important;
           color: #0369a1 !important;
@@ -1299,6 +1349,24 @@ export default function AdminDashboard() {
                 🏢 Business Bookings
               </button>
             )}
+            <button
+              className={`nav-btn ${activeTab === 'partnerAccounts' ? 'active' : ''}`}
+              onClick={() => {
+                setActiveTab('partnerAccounts');
+                fetchPartnerAccounts();
+              }}
+            >
+              🔑 Partner Accounts
+            </button>
+            <button
+              className={`nav-btn ${activeTab === 'partnerProducts' ? 'active' : ''}`}
+              onClick={() => {
+                setActiveTab('partnerProducts');
+                fetchPartnerProducts();
+              }}
+            >
+              📦 Partner Products
+            </button>
             {canAccess('blogs') && (
               <button
                 className={`nav-btn ${activeTab === 'blogs' ? 'active' : ''}`}
@@ -1376,7 +1444,6 @@ export default function AdminDashboard() {
                 </select>
               </div>
 
-              {/* 🔵 BLUE THEMED APPLIANCE SELECT CATEGORY DROPDOWN */}
               <div className="filter-group">
                 <label style={{ color: '#38bdf8' }}>Select Category</label>
                 <select
@@ -1409,6 +1476,8 @@ export default function AdminDashboard() {
               <h2 className="page-title">
                 {activeTab === 'dashboard' && '📋 Customer Inquiries & Leads'}
                 {activeTab === 'businesses' && '🏢 Registered Businesses & Vendors'}
+                {activeTab === 'partnerAccounts' && '🔑 Partner Accounts (ID & Password)'}
+                {activeTab === 'partnerProducts' && '📦 All Partner Products'}
                 {activeTab === 'blogs' && '📝 Blog & Article Approvals'}
                 {activeTab === 'comments' && '💬 Comment Moderation'}
                 {activeTab === 'subscribers' && '📬 Newsletter Subscribers'}
@@ -1808,6 +1877,107 @@ export default function AdminDashboard() {
                 </table>
               </div>
             </>
+          )}
+
+          {/* TAB: PARTNER ACCOUNTS (VIEW ID, PASSWORD & DELETE) */}
+          {activeTab === 'partnerAccounts' && (
+            <div className="table-container">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>Unique User ID</th>
+                    <th>Password</th>
+                    <th>Full Name</th>
+                    <th>Phone</th>
+                    <th>City</th>
+                    <th>Service</th>
+                    <th>Created</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {partnerAccounts.length > 0 ? (
+                    partnerAccounts.map((acc) => (
+                      <tr key={acc._id}>
+                        <td><strong>{acc.userId}</strong></td>
+                        <td style={{ color: '#0369a1', fontWeight: 800 }}>{acc.password}</td>
+                        <td>{acc.fullName || '-'}</td>
+                        <td>{acc.phone || '-'}</td>
+                        <td>{acc.city || '-'}</td>
+                        <td><span className="service-tag">{acc.serviceCategory}</span></td>
+                        <td>{new Date(acc.createdAt).toLocaleDateString()}</td>
+                        <td>
+                          <button
+                            className="admin-action-btn btn-delete"
+                            onClick={() => handleDeletePartnerAccount(acc._id, acc.userId)}
+                          >
+                            🗑 Delete
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan="8" style={{ textAlign: 'center', padding: '30px', color: '#64748b' }}>
+                        No partner accounts signed up yet.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* TAB: PARTNER PRODUCTS (VIEW ALL & DELETE) */}
+          {activeTab === 'partnerProducts' && (
+            <div className="table-container">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>Product Name</th>
+                    <th>Category</th>
+                    <th>Price</th>
+                    <th>Partner ID</th>
+                    <th>Partner Info</th>
+                    <th>Description</th>
+                    <th>Added On</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {partnerProducts.length > 0 ? (
+                    partnerProducts.map((prod) => (
+                      <tr key={prod._id}>
+                        <td><strong>{prod.name}</strong></td>
+                        <td><span className="service-tag">{prod.category}</span></td>
+                        <td style={{ color: '#0369a1', fontWeight: 800 }}>₹{prod.price}</td>
+                        <td><strong>{prod.partnerUserId || prod.partner?.userId || '-'}</strong></td>
+                        <td>
+                          {prod.partner?.fullName || '-'}
+                          {prod.partner?.phone ? ` (${prod.partner.phone})` : ''}
+                        </td>
+                        <td style={{ maxWidth: 260 }}>{prod.description || '-'}</td>
+                        <td>{new Date(prod.createdAt).toLocaleDateString()}</td>
+                        <td>
+                          <button
+                            className="admin-action-btn btn-delete"
+                            onClick={() => handleDeletePartnerProduct(prod._id, prod.name)}
+                          >
+                            🗑 Delete
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan="8" style={{ textAlign: 'center', padding: '30px', color: '#64748b' }}>
+                        No partner products added yet.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           )}
 
           {/* TAB 3: BLOGS */}
