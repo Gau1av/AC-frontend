@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import API, { getImageUrl } from "../api";
 import "./Home.css";
@@ -46,6 +46,19 @@ const INDIAN_STATES = [
   "Delhi (NCT)"
 ];
 
+// Multi-select Service Options for Booking Form
+const BOOKING_SERVICE_OPTIONS = [
+  { value: "AC Services", label: "AC Services (Installation / Repair / Gas Charging)" },
+  { value: "Refrigerator Repair", label: "Refrigerator Repair (Single / Double Door / Deep Freeze)" },
+  { value: "Washing Machine Repair", label: "Washing Machine Repair (Automatic / Semi-Automatic)" },
+  { value: "Motor Repair & Rewinding", label: "Motor (Water Pump / Cooler Motor / Submersible)" },
+  { value: "Fan Repair & Installation", label: "Fan (Ceiling Fan / Exhaust / Table Fan)" },
+  { value: "House Wiring", label: "House Wiring (New Wiring / Short Circuit / MCB)" },
+  { value: "All Electric Works", label: "All Electric Works (Switchboard, Inverter, Earthing, Lights)" },
+  { value: "Preventive Maintenance", label: "Preventive Maintenance & Inspection" },
+  { value: "Other", label: "Other Home Appliances" }
+];
+
 export default function Home() {
   const getTodayDate = () => {
     const today = new Date();
@@ -61,22 +74,36 @@ export default function Home() {
     email: "",
     state: "",
     city: "",
-    serviceType: "AC Services",
+    selectedServices: ["AC Services"],
     date: getTodayDate(),
     message: ""
   });
+
+  const [isServiceDropdownOpen, setIsServiceDropdownOpen] = useState(false);
+  const serviceDropdownRef = useRef(null);
 
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  // 📰 Blogs State
+  // Blogs State
   const [latestBlogs, setLatestBlogs] = useState([]);
   const [blogsLoading, setBlogsLoading] = useState(true);
 
   // Slider banner state
   const bannerImages = [banner1, banner2, banner3, banner4, banner5, banner6, banner7];
   const [currentSlide, setCurrentSlide] = useState(0);
+
+  // Close service dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (serviceDropdownRef.current && !serviceDropdownRef.current.contains(e.target)) {
+        setIsServiceDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   useEffect(() => {
     const slideInterval = setInterval(() => {
@@ -86,7 +113,7 @@ export default function Home() {
     return () => clearInterval(slideInterval);
   }, [bannerImages.length]);
 
-  // 🔄 Fetch published blogs for Home page
+  // Fetch published blogs for Home page
   useEffect(() => {
     const fetchHomeBlogs = async () => {
       try {
@@ -174,27 +201,68 @@ export default function Home() {
     });
   };
 
+  const handleServiceToggle = (serviceValue) => {
+    setFormData((prev) => {
+      const exists = prev.selectedServices.includes(serviceValue);
+      if (exists) {
+        return {
+          ...prev,
+          selectedServices: prev.selectedServices.filter((s) => s !== serviceValue)
+        };
+      }
+      return {
+        ...prev,
+        selectedServices: [...prev.selectedServices, serviceValue]
+      };
+    });
+  };
+
+  const getSelectedServicesText = () => {
+    if (formData.selectedServices.length === 0) return "Select Services...";
+    if (formData.selectedServices.length === 1) return formData.selectedServices[0];
+    return `${formData.selectedServices.length} services selected (${formData.selectedServices[0]}...)`;
+  };
+
   const handleOpenModalWithService = (serviceTitle = "AC Services") => {
     setFormData((prev) => ({
       ...prev,
-      serviceType: serviceTitle,
+      selectedServices: [serviceTitle],
       date: prev.date || getTodayDate()
     }));
+    setIsServiceDropdownOpen(false);
     setStatus("");
     setIsModalOpen(true);
   };
 
   const handleCloseModal = () => {
     setIsModalOpen(false);
+    setIsServiceDropdownOpen(false);
     setStatus("");
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (formData.selectedServices.length === 0) {
+      setStatus("Please select at least 1 service.");
+      return;
+    }
+
     setLoading(true);
     setStatus("");
     try {
-      const res = await API.post("/api/inquiries", formData);
+      const payload = {
+        name: formData.name,
+        mobile: formData.mobile,
+        email: formData.email,
+        state: formData.state,
+        city: formData.city,
+        serviceType: formData.selectedServices.join(", "),
+        date: formData.date,
+        message: formData.message
+      };
+
+      const res = await API.post("/api/inquiries", payload);
       if (res.data.success) {
         setStatus(res.data.message || "Booking request confirmed successfully!");
         setFormData({
@@ -203,13 +271,14 @@ export default function Home() {
           email: "",
           state: "",
           city: "",
-          serviceType: "AC Services",
+          selectedServices: ["AC Services"],
           date: getTodayDate(),
           message: ""
         });
+        setIsServiceDropdownOpen(false);
       }
     } catch (err) {
-      setStatus(err.response?.data?.message || "Inquiry submit karne me problem aayi. Kripya dobara koshish karein.");
+      setStatus(err.response?.data?.message || "Failed to submit inquiry. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -228,7 +297,7 @@ export default function Home() {
           <Link to="/services">Services</Link>
           <Link to="/about">About</Link>
           <Link to="/contact">Contact</Link>
-          <Link to="/partners">Partners</Link>
+          <Link to="/partner/signup">Partners</Link>
           <Link to="/blog">Blog</Link>
           <Link to="/admin/dashboard" className="admin-link">Admin Portal</Link>
         </nav>
@@ -313,7 +382,7 @@ export default function Home() {
           <h3>Express Care</h3>
           <p>Fast • Reliable • Affordable</p>
           <a
-            href="https://wa.me/919354397318?text=Hello,%20mujhe%20urgent%20repair%20service%20chahiye"
+            href="https://wa.me/919354397318?text=Hello,%20I%20need%20urgent%20repair%20service"
             target="_blank"
             rel="noreferrer"
             className="hero-wa-btn"
@@ -391,7 +460,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 📝 BLOGS SECTION ON HOME PAGE */}
+      {/* BLOGS SECTION ON HOME PAGE */}
       <section className="home-blogs-section">
         <div className="section-heading">
           <p className="tagline">EXPERT TIPS & GUIDES</p>
@@ -523,25 +592,101 @@ export default function Home() {
                 onChange={handleInputChange}
               />
 
-              <label>Select Service *</label>
-              <select
-                name="serviceType"
-                required
-                value={formData.serviceType}
-                onChange={handleInputChange}
-              >
-                <option value="AC Services">AC Services (Installation / Repair / Gas Charging)</option>
-                <option value="Refrigerator Repair">Refrigerator Repair (Single / Double Door / Deep Freeze)</option>
-                <option value="Washing Machine Repair">Washing Machine Repair (Automatic / Semi-Automatic)</option>
-                <option value="Motor Repair & Rewinding">Motor (Water Pump / Cooler Motor / Submersible)</option>
-                <option value="Fan Repair & Installation">Fan (Ceiling Fan / Exhaust / Table Fan)</option>
-                <option value="House Wiring">House Wiring (New Wiring / Short Circuit / MCB)</option>
-                <option value="All Electric Works">All Electric Works (Switchboard, Inverter, Earthing, Lights)</option>
-                <option value="Preventive Maintenance">Preventive Maintenance & Inspection</option>
-                <option value="Other">Other Home Appliances</option>
-              </select>
+              {/* CLICK-TO-OPEN MULTI-SELECT SERVICE CHECKLIST DROPDOWN */}
+              <div ref={serviceDropdownRef} style={{ position: "relative", width: "100%" }}>
+                <label style={{ color: "#0284c7", fontWeight: 800, display: "block", marginBottom: "6px" }}>
+                  Select Service * (Click to select multiple)
+                </label>
 
-              <label>Preferred Service Date *</label>
+                <button
+                  type="button"
+                  onClick={() => setIsServiceDropdownOpen((prev) => !prev)}
+                  style={{
+                    width: "100%",
+                    padding: "11px 14px",
+                    borderRadius: "10px",
+                    backgroundColor: "#eff6ff",
+                    color: "#0369a1",
+                    border: "2px solid #0284c7",
+                    fontWeight: 800,
+                    fontSize: "0.92rem",
+                    cursor: "pointer",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    textAlign: "left",
+                    outline: "none",
+                    boxShadow: "0 0 0 3px rgba(2, 132, 199, 0.15)"
+                  }}
+                >
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {getSelectedServicesText()}
+                  </span>
+                  <span style={{ fontSize: "0.75rem", marginLeft: "8px" }}>
+                    {isServiceDropdownOpen ? "▲" : "▼"}
+                  </span>
+                </button>
+
+                {isServiceDropdownOpen && (
+                  <div
+                    style={{
+                      position: "absolute",
+                      top: "100%",
+                      left: 0,
+                      right: 0,
+                      marginTop: "6px",
+                      backgroundColor: "#ffffff",
+                      border: "1.5px solid #0284c7",
+                      borderRadius: "10px",
+                      boxShadow: "0 12px 28px rgba(15, 23, 42, 0.18)",
+                      maxHeight: "230px",
+                      overflowY: "auto",
+                      zIndex: 100,
+                      padding: "6px"
+                    }}
+                  >
+                    {BOOKING_SERVICE_OPTIONS.map((option) => {
+                      const isChecked = formData.selectedServices.includes(option.value);
+                      return (
+                        <label
+                          key={option.value}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "10px",
+                            padding: "9px 10px",
+                            borderRadius: "7px",
+                            cursor: "pointer",
+                            margin: 0,
+                            backgroundColor: isChecked ? "#eff6ff" : "#ffffff",
+                            color: isChecked ? "#0369a1" : "#1e293b",
+                            fontWeight: isChecked ? 800 : 600,
+                            fontSize: "0.86rem",
+                            transition: "background 0.15s ease"
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => handleServiceToggle(option.value)}
+                            style={{
+                              width: "16px",
+                              height: "16px",
+                              accentColor: "#0284c7",
+                              cursor: "pointer",
+                              flexShrink: 0,
+                              margin: 0
+                            }}
+                          />
+                          <span>{option.label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <label style={{ marginTop: "10px" }}>Preferred Service Date *</label>
               <input
                 type="date"
                 name="date"
@@ -571,7 +716,7 @@ export default function Home() {
 
       {/* Floating Official WhatsApp Action Button */}
       <a
-        href="https://wa.me/919354397318?text=Hello,%20mujhe%20service%20inquiry%20karni%20hai"
+        href="https://wa.me/919354397318?text=Hello,%20I%20want%20to%20book%20a%20service"
         className="whatsapp-float-btn"
         target="_blank"
         rel="noopener noreferrer"
@@ -630,7 +775,7 @@ export default function Home() {
             <Link to="/services">Services</Link>
             <Link to="/about">About Us</Link>
             <Link to="/contact">Contact</Link>
-            <Link to="/partners">Partners</Link>
+            <Link to="/partner/signup">Partners</Link>
             <Link to="/blog">Blog</Link>
           </div>
 
@@ -640,7 +785,7 @@ export default function Home() {
             <a href="tel:+918506994651" className="footer-action-link">📞 Call: +91 85069 94651</a>
             <a href="mailto:gaurav25543@gmail.com" className="footer-action-link">✉️ Email: gaurav25543@gmail.com</a>
             <a
-              href="https://wa.me/919354397318?text=Hi%20Sharma%20Service,%20I%20want%20to%20book%20a%20service"
+              href="https://wa.me/919354397318?text=Hi%20Chintu%20Cool%20AC%20Service,%20I%20want%20to%20book%20a%20service"
               target="_blank"
               rel="noreferrer"
               className="footer-action-link"
