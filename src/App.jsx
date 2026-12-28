@@ -16,6 +16,9 @@ import BlogSubmit from './pages/BlogSubmit';
 // Admin Pages
 import AdminLogin from './pages/AdminLogin';
 import AdminDashboard from './pages/AdminDashboard';
+import PartnerSignup from './pages/PartnerSignup';
+import PartnerLogin from './pages/PartnerLogin';
+import PartnerDashboard from './pages/PartnerDashboard';
 
 import './App.css';
 
@@ -41,6 +44,9 @@ export default function App() {
         <Route path="/contact" element={<Contact />} />
         <Route path="/about" element={<About />} />
         <Route path="/partners" element={<Partners />} />
+        <Route path="/partner/signup" element={<PartnerSignup />} />
+<Route path="/partner/login" element={<PartnerLogin />} />
+<Route path="/partner/dashboard" element={<PartnerDashboard />} />
 
         {/* Blog Routes */}
         <Route path="/blog" element={<BlogIndex />} />
