@@ -129,6 +129,7 @@ export default function Home() {
   // Technicians / Partners State
   const [technicians, setTechnicians] = useState([]);
   const [techLoading, setTechLoading] = useState(true);
+  const [selectedTechnician, setSelectedTechnician] = useState(null);
 
   // Slider banner state
   const bannerImages = [banner1, banner2, banner3, banner4, banner5, banner6, banner7];
@@ -144,6 +145,23 @@ export default function Home() {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  // Escape key & scroll lock for technician profile modal
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") setSelectedTechnician(null);
+    };
+    if (selectedTechnician) {
+      window.addEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "unset";
+    }
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = "unset";
+    };
+  }, [selectedTechnician]);
 
   useEffect(() => {
     const slideInterval = setInterval(() => {
@@ -216,6 +234,28 @@ export default function Home() {
 
     fetchTechnicians();
   }, []);
+
+  // Match products belonging to the selected technician
+  const getProductsForTechnician = (tech) => {
+    if (!tech) return [];
+    const techPhone = (tech.phone || "").replace(/\D/g, "").slice(-10);
+    const techOwner = (tech.ownerName || "").trim().toLowerCase();
+    const techBiz = (tech.businessName || "").trim().toLowerCase();
+
+    return partnerProducts.filter((item) => {
+      const pPhone = (item.partner?.phone || "").replace(/\D/g, "").slice(-10);
+      const pName = (item.partner?.fullName || "").trim().toLowerCase();
+      const pUserId = (item.partnerUserId || "").trim().toLowerCase();
+
+      if (techPhone && pPhone && techPhone === pPhone) return true;
+      if (techOwner && pName && techOwner === pName) return true;
+      if (techBiz && pName && techBiz === pName) return true;
+      if (techOwner && pUserId && pUserId.includes(techOwner)) return true;
+      return false;
+    });
+  };
+
+  const selectedTechProducts = getProductsForTechnician(selectedTechnician);
 
   const handlePrevSlide = () => {
     setCurrentSlide((prev) => (prev === 0 ? bannerImages.length - 1 : prev - 1));
@@ -656,13 +696,21 @@ export default function Home() {
                     </p>
                   )}
 
-                  <Link
-                    to="/partners"
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTechnician(tech)}
                     className="service-book-btn"
-                    style={{ width: "100%", textAlign: "center", marginTop: "auto", paddingTop: "10px", boxSizing: "border-box" }}
+                    style={{
+                      width: "100%",
+                      textAlign: "center",
+                      marginTop: "auto",
+                      paddingTop: "10px",
+                      boxSizing: "border-box",
+                      cursor: "pointer"
+                    }}
                   >
                     View Profile →
-                  </Link>
+                  </button>
                 </div>
               </div>
             ))}
@@ -679,6 +727,186 @@ export default function Home() {
           </Link>
         </div>
       </section>
+
+      {/* DEDICATED TECHNICIAN PROFILE + PRODUCTS MODAL */}
+      {selectedTechnician && (
+        <div
+          className="modal-overlay"
+          onClick={() => setSelectedTechnician(null)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="modal-card"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: "760px", width: "92%", maxHeight: "90vh", overflowY: "auto", padding: "24px", textAlign: "left" }}
+          >
+            <button
+              type="button"
+              className="modal-close-btn"
+              onClick={() => setSelectedTechnician(null)}
+              aria-label="Close profile modal"
+            >
+              ✕
+            </button>
+
+            {/* Profile Header */}
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "18px", alignItems: "center", marginBottom: "20px" }}>
+              <img
+                src={getTechnicianImage(selectedTechnician.serviceCategory, selectedTechnician.imageUrl)}
+                alt={selectedTechnician.businessName || selectedTechnician.ownerName}
+                style={{
+                  width: "140px",
+                  height: "140px",
+                  borderRadius: "14px",
+                  objectFit: "cover",
+                  border: "2px solid #e2e8f0",
+                  flexShrink: 0
+                }}
+              />
+              <div style={{ flex: 1, minWidth: "200px" }}>
+                <span
+                  style={{
+                    display: "inline-block",
+                    background: "#e0f2fe",
+                    color: "#0369a1",
+                    fontSize: "0.75rem",
+                    fontWeight: 800,
+                    padding: "4px 10px",
+                    borderRadius: "999px",
+                    marginBottom: "8px"
+                  }}
+                >
+                  {selectedTechnician.serviceCategory}
+                </span>
+                <h2 style={{ margin: "0 0 6px", color: "#0f172a", fontSize: "1.4rem" }}>
+                  {selectedTechnician.businessName}
+                </h2>
+                <p style={{ margin: "0 0 4px", color: "#334155", fontWeight: 600 }}>
+                  👤 <strong>Lead Technician:</strong> {selectedTechnician.ownerName}
+                </p>
+                <p style={{ margin: 0, color: "#64748b", fontSize: "0.9rem" }}>
+                  📍 {[selectedTechnician.address, selectedTechnician.city, selectedTechnician.state].filter(Boolean).join(", ")}
+                </p>
+              </div>
+            </div>
+
+            {/* About Section */}
+            <div style={{ background: "#f8fafc", padding: "14px 16px", borderRadius: "12px", border: "1px solid #e2e8f0", marginBottom: "18px" }}>
+              <h4 style={{ margin: "0 0 6px", color: "#0f172a" }}>About Business</h4>
+              <p style={{ margin: 0, color: "#475569", fontSize: "0.92rem", lineHeight: 1.55 }}>
+                {selectedTechnician.description || "No detailed description provided by the business owner."}
+              </p>
+            </div>
+
+            {/* Meta Grid */}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "12px", marginBottom: "22px" }}>
+              {selectedTechnician.experienceYears > 0 && (
+                <div style={{ background: "#eff6ff", padding: "10px 12px", borderRadius: "10px" }}>
+                  <small style={{ color: "#64748b", display: "block", fontWeight: 700 }}>Experience</small>
+                  <strong style={{ color: "#0369a1" }}>{selectedTechnician.experienceYears} Years</strong>
+                </div>
+              )}
+              {selectedTechnician.priceRange && (
+                <div style={{ background: "#eff6ff", padding: "10px 12px", borderRadius: "10px" }}>
+                  <small style={{ color: "#64748b", display: "block", fontWeight: 700 }}>Typical Pricing</small>
+                  <strong style={{ color: "#0369a1" }}>{selectedTechnician.priceRange}</strong>
+                </div>
+              )}
+              {selectedTechnician.serviceHours && (
+                <div style={{ background: "#eff6ff", padding: "10px 12px", borderRadius: "10px" }}>
+                  <small style={{ color: "#64748b", display: "block", fontWeight: 700 }}>Working Hours</small>
+                  <strong style={{ color: "#0369a1" }}>{selectedTechnician.serviceHours}</strong>
+                </div>
+              )}
+              {selectedTechnician.serviceAreas && (
+                <div style={{ background: "#eff6ff", padding: "10px 12px", borderRadius: "10px" }}>
+                  <small style={{ color: "#64748b", display: "block", fontWeight: 700 }}>Areas Served</small>
+                  <strong style={{ color: "#0369a1" }}>{selectedTechnician.serviceAreas}</strong>
+                </div>
+              )}
+            </div>
+
+            {/* Listed Products for THIS Technician */}
+            <div style={{ borderTop: "1.5px solid #e2e8f0", paddingTop: "18px" }}>
+              <h3 style={{ margin: "0 0 12px", color: "#0f172a", fontSize: "1.12rem" }}>
+                📦 Listed Products ({selectedTechProducts.length})
+              </h3>
+
+              {selectedTechProducts.length > 0 ? (
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
+                    gap: "14px"
+                  }}
+                >
+                  {selectedTechProducts.map((item) => (
+                    <div
+                      key={item._id}
+                      style={{
+                        background: "#ffffff",
+                        border: "1.5px solid #e2e8f0",
+                        borderRadius: "12px",
+                        overflow: "hidden",
+                        display: "flex",
+                        flexDirection: "column"
+                      }}
+                    >
+                      <div style={{ width: "100%", height: "130px", background: "#e2e8f0", overflow: "hidden" }}>
+                        {item.imageUrl ? (
+                          <img
+                            src={item.imageUrl.startsWith("data:") ? item.imageUrl : getImageUrl(item.imageUrl)}
+                            alt={item.name}
+                            style={{ width: "100%", height: "130px", objectFit: "cover", display: "block" }}
+                          />
+                        ) : (
+                          <div style={{ width: "100%", height: "130px", display: "grid", placeItems: "center", color: "#0369a1", fontWeight: 800, background: "#e0f2fe" }}>
+                            📦 No Photo
+                          </div>
+                        )}
+                      </div>
+                      <div style={{ padding: "12px", display: "flex", flexDirection: "column", gap: "4px", flex: 1 }}>
+                        <span style={{ fontSize: "0.7rem", fontWeight: 800, color: "#0369a1" }}>{item.category}</span>
+                        <h4 style={{ margin: 0, fontSize: "0.95rem", color: "#0f172a" }}>{item.name}</h4>
+                        <strong style={{ color: "#0284c7", fontSize: "1rem" }}>₹{item.price}</strong>
+                        {item.description && (
+                          <p style={{ margin: "2px 0 6px", fontSize: "0.78rem", color: "#64748b", lineHeight: 1.4 }}>
+                            {item.description}
+                          </p>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedTechnician(null);
+                            handleOpenModalWithService(item.name);
+                          }}
+                          className="service-book-btn"
+                          style={{ width: "100%", textAlign: "center", marginTop: "auto", fontSize: "0.8rem", padding: "7px 10px" }}
+                        >
+                          Inquire →
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p style={{ margin: 0, color: "#64748b", fontSize: "0.9rem" }}>
+                  No products listed by this technician yet.
+                </p>
+              )}
+            </div>
+
+            {selectedTechnician.email && (
+              <div style={{ marginTop: "20px", display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                <a href={`mailto:${selectedTechnician.email}`} className="primary-btn" style={{ textDecoration: "none" }}>
+                  ✉️ Email Technician
+                </a>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Partner Products Showcase Section (Fixed Image Sizes) */}
       <section
