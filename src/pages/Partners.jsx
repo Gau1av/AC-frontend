@@ -91,8 +91,15 @@ export default function Partners() {
   const [partners, setPartners] = useState([]);
   const [partnersLoading, setPartnersLoading] = useState(true);
   const [partnersError, setPartnersError] = useState('');
+
+  // Search & Filter states
   const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const [cityFilter, setCityFilter] = useState('All');
   const [activeCategory, setActiveCategory] = useState('All');
+
+  // Registration Form & Modal state
+  const [isFormOpen, setIsFormOpen] = useState(false);
   const [form, setForm] = useState(INITIAL_FORM);
   const [image, setImage] = useState(null);
   const [imagePreview, setImagePreview] = useState('');
@@ -103,7 +110,7 @@ export default function Partners() {
   const [isCatDropdownOpen, setIsCatDropdownOpen] = useState(false);
   const catDropdownRef = useRef(null);
 
-  // Modal State
+  // Partner Details Modal State
   const [selectedPartner, setSelectedPartner] = useState(null);
 
   useEffect(() => {
@@ -141,12 +148,16 @@ export default function Partners() {
     };
   }, [imagePreview]);
 
-  // Handle escape key and scroll lock for modal
+  // Handle escape key and scroll lock for both modals
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') setSelectedPartner(null);
+      if (e.key === 'Escape') {
+        setSelectedPartner(null);
+        setIsFormOpen(false);
+        setIsCatDropdownOpen(false);
+      }
     };
-    if (selectedPartner) {
+    if (selectedPartner || isFormOpen) {
       window.addEventListener('keydown', handleKeyDown);
       document.body.style.overflow = 'hidden';
     } else {
@@ -156,7 +167,7 @@ export default function Partners() {
       window.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = 'unset';
     };
-  }, [selectedPartner]);
+  }, [selectedPartner, isFormOpen]);
 
   const handleImageChange = (event) => {
     const selected = event.target.files?.[0] || null;
@@ -184,6 +195,17 @@ export default function Partners() {
     if (form.serviceCategories.length === 0) return 'Choose one or more service categories';
     if (form.serviceCategories.length === 1) return form.serviceCategories[0];
     return `${form.serviceCategories.length} selected (${form.serviceCategories[0]}...)`;
+  };
+
+  const handleOpenFormModal = () => {
+    setMessage(null);
+    setIsCatDropdownOpen(false);
+    setIsFormOpen(true);
+  };
+
+  const handleCloseFormModal = () => {
+    setIsFormOpen(false);
+    setIsCatDropdownOpen(false);
   };
 
   const handleSubmit = async (event) => {
@@ -233,25 +255,55 @@ export default function Partners() {
     }
   };
 
-  // Multi-Filter: Active Category + Text Search
-  const normalizedSearch = search.trim().toLowerCase();
+  // Unique cities for dropdown filter
+  const availableCities = [
+    'All',
+    ...Array.from(
+      new Set(
+        partners
+          .map((p) => (p.city || '').trim())
+          .filter(Boolean)
+      )
+    )
+  ];
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    setAppliedSearch(search);
+  };
+
+  const handleResetFilters = () => {
+    setSearch('');
+    setAppliedSearch('');
+    setCityFilter('All');
+    setActiveCategory('All');
+  };
+
+  // Multi-Filter: Active Category + City + Text Search
+  const normalizedSearch = (appliedSearch || search).trim().toLowerCase();
   const visiblePartners = partners.filter((partner) => {
     const matchesCategory =
       activeCategory === 'All' ||
       (partner.serviceCategory &&
         partner.serviceCategory.toLowerCase().includes(activeCategory.toLowerCase()));
 
-    const matchesSearch = [
-      partner.businessName,
-      partner.ownerName,
-      partner.city,
-      partner.state,
-      partner.serviceCategory
-    ]
-      .filter(Boolean)
-      .some((value) => value.toLowerCase().includes(normalizedSearch));
+    const matchesCity =
+      cityFilter === 'All' ||
+      (partner.city || '').trim().toLowerCase() === cityFilter.toLowerCase();
 
-    return matchesCategory && matchesSearch;
+    const matchesSearch =
+      !normalizedSearch ||
+      [
+        partner.businessName,
+        partner.ownerName,
+        partner.city,
+        partner.state,
+        partner.serviceCategory
+      ]
+        .filter(Boolean)
+        .some((value) => value.toLowerCase().includes(normalizedSearch));
+
+    return matchesCategory && matchesCity && matchesSearch;
   });
 
   // Preview photo: uploaded photo if chosen, otherwise auto-photo for first selected category
@@ -281,7 +333,14 @@ export default function Partners() {
         <p className="partners-eyebrow">LOCAL APPLIANCE & ELECTRICAL EXPERTS</p>
         <h1>Meet trusted service partners near you</h1>
         <p>Explore verified technicians, motor winders, and appliance specialists, or list your service business in our directory.</p>
-        <a href="#partner-form" className="partners-primary-button">List your business</a>
+        <button
+          type="button"
+          className="partners-primary-button"
+          onClick={handleOpenFormModal}
+          style={{ border: 'none', cursor: 'pointer' }}
+        >
+          List your business
+        </button>
       </section>
 
       <section className="partners-directory" aria-labelledby="directory-title">
@@ -290,16 +349,124 @@ export default function Partners() {
             <p className="partners-eyebrow">OUR NETWORK</p>
             <h2 id="directory-title">Service partners</h2>
           </div>
-          <label className="partners-search">
-            <span className="sr-only">Search partners</span>
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search by city, business, or technician"
-            />
-          </label>
+          <button
+            type="button"
+            className="partners-primary-button"
+            onClick={handleOpenFormModal}
+            style={{ border: 'none', cursor: 'pointer' }}
+          >
+            + List your business
+          </button>
         </div>
+
+        {/* Search & Filter Bar */}
+        <form
+          onSubmit={handleSearchSubmit}
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+            gap: '12px',
+            background: '#ffffff',
+            padding: '16px',
+            borderRadius: '14px',
+            border: '1.5px solid #e2e8f0',
+            boxShadow: '0 4px 16px rgba(15, 23, 42, 0.05)',
+            marginBottom: '20px',
+            alignItems: 'center'
+          }}
+        >
+          <input
+            type="search"
+            placeholder="Search by technician / business name..."
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setAppliedSearch(e.target.value);
+            }}
+            style={{
+              padding: '11px 14px',
+              borderRadius: '10px',
+              border: '1.5px solid #cbd5e1',
+              fontSize: '0.9rem',
+              outline: 'none',
+              width: '100%',
+              boxSizing: 'border-box'
+            }}
+          />
+
+          <select
+            value={cityFilter}
+            onChange={(e) => setCityFilter(e.target.value)}
+            style={{
+              padding: '11px 14px',
+              borderRadius: '10px',
+              border: '1.5px solid #cbd5e1',
+              fontSize: '0.9rem',
+              background: '#f8fafc',
+              color: '#0f172a',
+              fontWeight: 600,
+              outline: 'none',
+              width: '100%',
+              boxSizing: 'border-box'
+            }}
+          >
+            {availableCities.map((city) => (
+              <option key={city} value={city}>
+                {city === 'All' ? 'All Cities' : city}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={activeCategory}
+            onChange={(e) => setActiveCategory(e.target.value)}
+            style={{
+              padding: '11px 14px',
+              borderRadius: '10px',
+              border: '1.5px solid #0284c7',
+              fontSize: '0.9rem',
+              background: '#eff6ff',
+              color: '#0369a1',
+              fontWeight: 700,
+              outline: 'none',
+              width: '100%',
+              boxSizing: 'border-box'
+            }}
+          >
+            {CATEGORIES.map((cat) => (
+              <option key={cat.id} value={cat.id}>
+                {cat.id === 'All' ? 'All Services' : cat.id}
+              </option>
+            ))}
+          </select>
+
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button
+              type="submit"
+              className="partners-primary-button"
+              style={{ flex: 1, padding: '11px 16px', cursor: 'pointer', whiteSpace: 'nowrap', border: 'none' }}
+            >
+              🔍 Search
+            </button>
+            {(search || cityFilter !== 'All' || activeCategory !== 'All') && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                style={{
+                  padding: '11px 14px',
+                  borderRadius: '10px',
+                  border: '1.5px solid #fca5a5',
+                  background: '#fef2f2',
+                  color: '#dc2626',
+                  fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+              >
+                Reset
+              </button>
+            )}
+          </div>
+        </form>
 
         {/* Quick Category Tabs with all Service Categories */}
         <div className="partner-category-tabs" role="tablist" aria-label="Filter partners by service">
@@ -378,10 +545,10 @@ export default function Partners() {
         ) : (
           <div className="partners-empty">
             <span aria-hidden="true">🛠️</span>
-            <h3>{normalizedSearch || activeCategory !== 'All' ? 'No matching partners found' : 'Be the first service partner'}</h3>
+            <h3>{normalizedSearch || cityFilter !== 'All' || activeCategory !== 'All' ? 'No matching partners found' : 'Be the first service partner'}</h3>
             <p>
-              {normalizedSearch || activeCategory !== 'All'
-                ? 'Try picking another service tab or searching for another city.'
+              {normalizedSearch || cityFilter !== 'All' || activeCategory !== 'All'
+                ? 'Try picking another service tab, city, or searching for another name.'
                 : 'New technician profiles will appear here after administrator verification.'}
             </p>
           </div>
@@ -462,235 +629,258 @@ export default function Partners() {
         </div>
       )}
 
-      {/* PARTNER REGISTRATION FORM */}
-      <section className="partner-form-section" id="partner-form">
-        <div className="partner-form-intro">
-          <p className="partners-eyebrow">GROW WITH OUR NETWORK</p>
-          <h2>Add your appliance service business</h2>
-          <p>Share your workshop details, pricing, and contact numbers. Verified listings appear in the directory.</p>
-        </div>
+      {/* POPUP PARTNER REGISTRATION MODAL (OPENS ON "LIST YOUR BUSINESS" CLICK) */}
+      {isFormOpen && (
+        <div
+          className="partner-modal-overlay"
+          onClick={handleCloseFormModal}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="list-business-title"
+        >
+          <div
+            className="partner-modal-content"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: '820px', maxHeight: '90vh', overflowY: 'auto', padding: '28px' }}
+          >
+            <button
+              type="button"
+              className="partner-modal-close"
+              onClick={handleCloseFormModal}
+              aria-label="Close registration form"
+            >
+              ✕
+            </button>
 
-        <form className="partner-form" onSubmit={handleSubmit}>
-          <div className="partner-form-grid">
-            <label>Business name *
-              <input required maxLength="120" value={form.businessName} onChange={(e) => setForm({ ...form, businessName: e.target.value })} />
-            </label>
-            <label>Technician / owner name *
-              <input required maxLength="100" value={form.ownerName} onChange={(e) => setForm({ ...form, ownerName: e.target.value })} />
-            </label>
-            <label>Phone number *
-              <input required type="tel" maxLength="20" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-            </label>
-            <label>Email
-              <input type="email" maxLength="150" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-            </label>
-            <label>State *
-              <input required maxLength="80" value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} />
-            </label>
-            <label>City *
-              <input required maxLength="80" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
-            </label>
-            <label>Street address
-              <input maxLength="200" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
-            </label>
+            <div className="partner-form-intro" style={{ marginBottom: '20px', textAlign: 'left' }}>
+              <p className="partners-eyebrow">GROW WITH OUR NETWORK</p>
+              <h2 id="list-business-title">Add your appliance service business</h2>
+              <p>Share your workshop details, pricing, and contact numbers. Verified listings appear in the directory.</p>
+            </div>
 
-            {/* 🔵 MULTI-SELECT SERVICE CATEGORY CHECKLIST DROPDOWN */}
-            <div ref={catDropdownRef} style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <span style={{ color: '#0284c7', fontWeight: 800, fontSize: '0.86rem' }}>
-                Service categories * (Select multiple)
-              </span>
-              <button
-                type="button"
-                onClick={() => setIsCatDropdownOpen((prev) => !prev)}
-                style={{
-                  backgroundColor: '#eff6ff',
-                  color: '#0369a1',
-                  border: '2px solid #0284c7',
-                  fontWeight: 800,
-                  borderRadius: '10px',
-                  padding: '11px 14px',
-                  outline: 'none',
-                  cursor: 'pointer',
-                  fontSize: '0.92rem',
-                  boxShadow: '0 0 0 3px rgba(2, 132, 199, 0.15)',
-                  width: '100%',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  textAlign: 'left'
-                }}
-              >
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {getSelectedCategoriesLabel()}
-                </span>
-                <span style={{ fontSize: '0.75rem', marginLeft: '8px' }}>
-                  {isCatDropdownOpen ? '▲' : '▼'}
-                </span>
-              </button>
+            <form className="partner-form" onSubmit={handleSubmit} style={{ margin: 0, boxShadow: 'none', border: 'none', padding: 0 }}>
+              <div className="partner-form-grid">
+                <label>Business name *
+                  <input required maxLength="120" value={form.businessName} onChange={(e) => setForm({ ...form, businessName: e.target.value })} />
+                </label>
+                <label>Technician / owner name *
+                  <input required maxLength="100" value={form.ownerName} onChange={(e) => setForm({ ...form, ownerName: e.target.value })} />
+                </label>
+                <label>Phone number *
+                  <input required type="tel" maxLength="20" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+                </label>
+                <label>Email
+                  <input type="email" maxLength="150" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                </label>
+                <label>State *
+                  <input required maxLength="80" value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} />
+                </label>
+                <label>City *
+                  <input required maxLength="80" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
+                </label>
+                <label>Street address
+                  <input maxLength="200" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+                </label>
 
-              {isCatDropdownOpen && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: '100%',
-                    left: 0,
-                    right: 0,
-                    marginTop: '6px',
-                    backgroundColor: '#ffffff',
-                    border: '1.5px solid #0284c7',
-                    borderRadius: '10px',
-                    boxShadow: '0 12px 28px rgba(15, 23, 42, 0.18)',
-                    maxHeight: '260px',
-                    overflowY: 'auto',
-                    zIndex: 100,
-                    padding: '6px'
-                  }}
-                >
-                  {/* Select All & Clear Controls */}
-                  <div
+                {/* 🔵 MULTI-SELECT SERVICE CATEGORY CHECKLIST DROPDOWN */}
+                <div ref={catDropdownRef} style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <span style={{ color: '#0284c7', fontWeight: 800, fontSize: '0.86rem' }}>
+                    Service categories * (Select multiple)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIsCatDropdownOpen((prev) => !prev)}
                     style={{
+                      backgroundColor: '#eff6ff',
+                      color: '#0369a1',
+                      border: '2px solid #0284c7',
+                      fontWeight: 800,
+                      borderRadius: '10px',
+                      padding: '11px 14px',
+                      outline: 'none',
+                      cursor: 'pointer',
+                      fontSize: '0.92rem',
+                      boxShadow: '0 0 0 3px rgba(2, 132, 199, 0.15)',
+                      width: '100%',
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
-                      gap: '8px',
-                      padding: '6px 8px 8px',
-                      borderBottom: '1px solid #e2e8f0',
-                      marginBottom: '6px',
-                      position: 'sticky',
-                      top: '-6px',
-                      backgroundColor: '#ffffff',
-                      zIndex: 2
+                      textAlign: 'left'
                     }}
                   >
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setForm((prev) => ({
-                          ...prev,
-                          serviceCategories: [...ALL_SERVICE_OPTIONS]
-                        }))
-                      }
-                      style={{
-                        flex: 1,
-                        padding: '6px 10px',
-                        borderRadius: '6px',
-                        border: '1px solid #0284c7',
-                        backgroundColor: '#eff6ff',
-                        color: '#0369a1',
-                        fontWeight: 800,
-                        fontSize: '0.78rem',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      Select All
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setForm((prev) => ({
-                          ...prev,
-                          serviceCategories: []
-                        }))
-                      }
-                      style={{
-                        flex: 1,
-                        padding: '6px 10px',
-                        borderRadius: '6px',
-                        border: '1px solid #fca5a5',
-                        backgroundColor: '#fef2f2',
-                        color: '#dc2626',
-                        fontWeight: 800,
-                        fontSize: '0.78rem',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      Clear
-                    </button>
-                  </div>
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {getSelectedCategoriesLabel()}
+                    </span>
+                    <span style={{ fontSize: '0.75rem', marginLeft: '8px' }}>
+                      {isCatDropdownOpen ? '▲' : '▼'}
+                    </span>
+                  </button>
 
-                  {ALL_SERVICE_OPTIONS.map((service) => {
-                    const isChecked = form.serviceCategories.includes(service);
-                    return (
-                      <label
-                        key={service}
+                  {isCatDropdownOpen && (
+                    <div
+                      style={{
+                        position: 'absolute',
+                        top: '100%',
+                        left: 0,
+                        right: 0,
+                        marginTop: '6px',
+                        backgroundColor: '#ffffff',
+                        border: '1.5px solid #0284c7',
+                        borderRadius: '10px',
+                        boxShadow: '0 12px 28px rgba(15, 23, 42, 0.18)',
+                        maxHeight: '260px',
+                        overflowY: 'auto',
+                        zIndex: 100,
+                        padding: '6px'
+                      }}
+                    >
+                      {/* Select All & Clear Controls */}
+                      <div
                         style={{
                           display: 'flex',
-                          flexDirection: 'row',
+                          justifyContent: 'space-between',
                           alignItems: 'center',
-                          justifyContent: 'flex-start',
-                          gap: '10px',
-                          padding: '9px 12px',
-                          borderRadius: '7px',
-                          cursor: 'pointer',
-                          margin: 0,
-                          width: '100%',
-                          textAlign: 'left',
-                          backgroundColor: isChecked ? '#eff6ff' : '#ffffff',
-                          color: isChecked ? '#0369a1' : '#1e293b',
-                          fontWeight: isChecked ? 800 : 600,
-                          fontSize: '0.86rem'
+                          gap: '8px',
+                          padding: '6px 8px 8px',
+                          borderBottom: '1px solid #e2e8f0',
+                          marginBottom: '6px',
+                          position: 'sticky',
+                          top: '-6px',
+                          backgroundColor: '#ffffff',
+                          zIndex: 2
                         }}
                       >
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => handleCategoryToggle(service)}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setForm((prev) => ({
+                              ...prev,
+                              serviceCategories: [...ALL_SERVICE_OPTIONS]
+                            }))
+                          }
                           style={{
-                            width: '16px',
-                            height: '16px',
-                            accentColor: '#0284c7',
-                            cursor: 'pointer',
-                            flexShrink: 0,
-                            margin: 0
+                            flex: 1,
+                            padding: '6px 10px',
+                            borderRadius: '6px',
+                            border: '1px solid #0284c7',
+                            backgroundColor: '#eff6ff',
+                            color: '#0369a1',
+                            fontWeight: 800,
+                            fontSize: '0.78rem',
+                            cursor: 'pointer'
                           }}
-                        />
-                        <span style={{ flex: 1, textAlign: 'left' }}>{service}</span>
-                      </label>
-                    );
-                  })}
+                        >
+                          Select All
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setForm((prev) => ({
+                              ...prev,
+                              serviceCategories: []
+                            }))
+                          }
+                          style={{
+                            flex: 1,
+                            padding: '6px 10px',
+                            borderRadius: '6px',
+                            border: '1px solid #fca5a5',
+                            backgroundColor: '#fef2f2',
+                            color: '#dc2626',
+                            fontWeight: 800,
+                            fontSize: '0.78rem',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          Clear
+                        </button>
+                      </div>
+
+                      {ALL_SERVICE_OPTIONS.map((service) => {
+                        const isChecked = form.serviceCategories.includes(service);
+                        return (
+                          <label
+                            key={service}
+                            style={{
+                              display: 'flex',
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              justifyContent: 'flex-start',
+                              gap: '10px',
+                              padding: '9px 12px',
+                              borderRadius: '7px',
+                              cursor: 'pointer',
+                              margin: 0,
+                              width: '100%',
+                              textAlign: 'left',
+                              backgroundColor: isChecked ? '#eff6ff' : '#ffffff',
+                              color: isChecked ? '#0369a1' : '#1e293b',
+                              fontWeight: isChecked ? 800 : 600,
+                              fontSize: '0.86rem'
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => handleCategoryToggle(service)}
+                              style={{
+                                width: '16px',
+                                height: '16px',
+                                accentColor: '#0284c7',
+                                cursor: 'pointer',
+                                flexShrink: 0,
+                                margin: 0
+                              }}
+                            />
+                            <span style={{ flex: 1, textAlign: 'left' }}>{service}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <label>Years of experience
+                  <input type="number" min="0" max="80" value={form.experienceYears} onChange={(e) => setForm({ ...form, experienceYears: e.target.value })} />
+                </label>
+                <label>Service area
+                  <input maxLength="200" placeholder="Neighbourhoods or sectors served" value={form.serviceAreas} onChange={(e) => setForm({ ...form, serviceAreas: e.target.value })} />
+                </label>
+                <label>Working hours
+                  <input maxLength="100" placeholder="e.g. Mon–Sat, 9 am–7 pm" value={form.serviceHours} onChange={(e) => setForm({ ...form, serviceHours: e.target.value })} />
+                </label>
+                <label>Typical price range
+                  <input maxLength="100" placeholder="e.g. Starting from ₹499" value={form.priceRange} onChange={(e) => setForm({ ...form, priceRange: e.target.value })} />
+                </label>
+                <label className="partner-full-width">About your business *
+                  <textarea required rows="4" maxLength="1500" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Describe your background, specialty brands, and service warranties." />
+                </label>
+                <label className="partner-full-width">Business photo (optional)
+                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleImageChange} />
+                  <small>Upload workshop or technician photo (JPG, PNG, or WEBP up to 5 MB). If skipped, a photo matching your selected service category is added automatically.</small>
+                </label>
+              </div>
+
+              {effectivePreview && (
+                <div style={{ marginTop: '12px' }}>
+                  <img className="partner-upload-preview" src={effectivePreview} alt="Selected business preview" />
+                  {!imagePreview && (
+                    <small style={{ display: 'block', color: '#0369a1', fontWeight: 700, marginTop: '4px' }}>
+                      Auto-selected photo for {form.serviceCategories[0]}
+                    </small>
+                  )}
                 </div>
               )}
-            </div>
 
-            <label>Years of experience
-              <input type="number" min="0" max="80" value={form.experienceYears} onChange={(e) => setForm({ ...form, experienceYears: e.target.value })} />
-            </label>
-            <label>Service area
-              <input maxLength="200" placeholder="Neighbourhoods or sectors served" value={form.serviceAreas} onChange={(e) => setForm({ ...form, serviceAreas: e.target.value })} />
-            </label>
-            <label>Working hours
-              <input maxLength="100" placeholder="e.g. Mon–Sat, 9 am–7 pm" value={form.serviceHours} onChange={(e) => setForm({ ...form, serviceHours: e.target.value })} />
-            </label>
-            <label>Typical price range
-              <input maxLength="100" placeholder="e.g. Starting from ₹499" value={form.priceRange} onChange={(e) => setForm({ ...form, priceRange: e.target.value })} />
-            </label>
-            <label className="partner-full-width">About your business *
-              <textarea required rows="4" maxLength="1500" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Describe your background, specialty brands, and service warranties." />
-            </label>
-            <label className="partner-full-width">Business photo (optional)
-              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleImageChange} />
-              <small>Upload workshop or technician photo (JPG, PNG, or WEBP up to 5 MB). If skipped, a photo matching your selected service category is added automatically.</small>
-            </label>
+              {message && <p className={`partner-form-message ${message.type}`} role="status">{message.text}</p>}
+              <button className="partners-primary-button" type="submit" disabled={submitting} style={{ border: 'none', cursor: 'pointer' }}>
+                {submitting ? 'Submitting…' : 'Submit for review'}
+              </button>
+              <p className="partner-review-note">Your listing is verified by our team before publishing publicly.</p>
+            </form>
           </div>
-
-          {effectivePreview && (
-            <div style={{ marginTop: '12px' }}>
-              <img className="partner-upload-preview" src={effectivePreview} alt="Selected business preview" />
-              {!imagePreview && (
-                <small style={{ display: 'block', color: '#0369a1', fontWeight: 700, marginTop: '4px' }}>
-                  Auto-selected photo for {form.serviceCategories[0]}
-                </small>
-              )}
-            </div>
-          )}
-
-          {message && <p className={`partner-form-message ${message.type}`} role="status">{message.text}</p>}
-          <button className="partners-primary-button" type="submit" disabled={submitting}>
-            {submitting ? 'Submitting…' : 'Submit for review'}
-          </button>
-          <p className="partner-review-note">Your listing is verified by our team before publishing publicly.</p>
-        </form>
-      </section>
+        </div>
+      )}
 
       {/* FOOTER */}
       <footer className="footer">
