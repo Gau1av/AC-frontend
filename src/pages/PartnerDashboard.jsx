@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import API from '../api';
+import API, { getImageUrl } from '../api';
 import logo from '../assets/logo.jpeg';
 
 export default function PartnerDashboard() {
@@ -18,7 +18,8 @@ export default function PartnerDashboard() {
     name: '',
     category: 'AC Spare Parts',
     price: '',
-    description: ''
+    description: '',
+    imageUrl: ''
   });
 
   // Settings State
@@ -96,6 +97,27 @@ export default function PartnerDashboard() {
     fetchProducts();
   }, [navigate, fetchProducts]);
 
+  // Handle Product Photo Selection (Base64 Preview + Upload)
+  const handleProductImageChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!/image\/(jpeg|jpg|png|webp)/.test(file.type)) {
+      showError('Only JPG, PNG, or WEBP images are allowed.');
+      return;
+    }
+    if (file.size > 3 * 1024 * 1024) {
+      showError('Image size must be under 3MB.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setProductForm((prev) => ({ ...prev, imageUrl: reader.result }));
+    };
+    reader.readAsDataURL(file);
+  };
+
   // Add Product Handler (POST /api/partner/products)
   const handleAddProduct = async (e) => {
     e.preventDefault();
@@ -109,7 +131,8 @@ export default function PartnerDashboard() {
           name: productForm.name.trim(),
           category: productForm.category,
           price: Number(productForm.price),
-          description: productForm.description.trim()
+          description: productForm.description.trim(),
+          imageUrl: productForm.imageUrl || ''
         },
         getAuthConfig()
       );
@@ -120,7 +143,8 @@ export default function PartnerDashboard() {
           name: '',
           category: 'AC Spare Parts',
           price: '',
-          description: ''
+          description: '',
+          imageUrl: ''
         });
         showToast(res.data.message || 'Product added successfully!');
       }
@@ -370,6 +394,33 @@ export default function PartnerDashboard() {
                 />
               </div>
 
+              {/* PRODUCT PHOTO UPLOAD WITH FIXED PREVIEW BOX */}
+              <div style={styles.field}>
+                <label style={styles.label}>Product Photo (Optional, JPG/PNG/WEBP under 3MB)</label>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/jpg,image/png,image/webp"
+                  onChange={handleProductImageChange}
+                  style={styles.fileInput}
+                />
+                {productForm.imageUrl && (
+                  <div style={styles.previewWrap}>
+                    <img
+                      src={productForm.imageUrl}
+                      alt="Product preview"
+                      style={styles.previewImg}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setProductForm((prev) => ({ ...prev, imageUrl: '' }))}
+                      style={styles.removeImgBtn}
+                    >
+                      ✕ Remove Photo
+                    </button>
+                  </div>
+                )}
+              </div>
+
               <div style={styles.field}>
                 <label style={styles.label}>Description</label>
                 <textarea
@@ -401,23 +452,40 @@ export default function PartnerDashboard() {
                 <div style={styles.productGrid}>
                   {products.map((item) => (
                     <div key={item._id} style={styles.productCard}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                        <span style={styles.productBadge}>{item.category}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteProduct(item._id)}
-                          style={styles.deleteBtn}
-                        >
-                          🗑 Delete
-                        </button>
+                      {/* Fixed-size Image Container (prevents overlap with text) */}
+                      <div style={styles.productImgWrap}>
+                        {item.imageUrl ? (
+                          <img
+                            src={
+                              item.imageUrl.startsWith('data:')
+                                ? item.imageUrl
+                                : getImageUrl(item.imageUrl)
+                            }
+                            alt={item.name}
+                            style={styles.productImg}
+                          />
+                        ) : (
+                          <div style={styles.productImgPlaceholder}>📦 No Photo</div>
+                        )}
                       </div>
-                      <h4 style={{ margin: '10px 0 4px', color: '#0f172a' }}>{item.name}</h4>
-                      <p style={{ margin: '0 0 6px', color: '#0284c7', fontWeight: 900, fontSize: '1.05rem' }}>
-                        ₹{item.price}
-                      </p>
-                      {item.description && (
-                        <p style={{ margin: 0, color: '#475569', fontSize: '0.84rem' }}>{item.description}</p>
-                      )}
+
+                      <div style={styles.productBody}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                          <span style={styles.productBadge}>{item.category}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteProduct(item._id)}
+                            style={styles.deleteBtn}
+                          >
+                            🗑 Delete
+                          </button>
+                        </div>
+                        <h4 style={styles.productTitle}>{item.name}</h4>
+                        <p style={styles.productPrice}>₹{item.price}</p>
+                        {item.description && (
+                          <p style={styles.productDesc}>{item.description}</p>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -675,6 +743,41 @@ const styles = {
     outline: 'none',
     boxSizing: 'border-box'
   },
+  fileInput: {
+    width: '100%',
+    padding: '8px 10px',
+    borderRadius: '9px',
+    border: '1.5px dashed #0284c7',
+    backgroundColor: '#f0f9ff',
+    fontSize: '0.86rem',
+    cursor: 'pointer',
+    boxSizing: 'border-box'
+  },
+  previewWrap: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px',
+    marginTop: '8px'
+  },
+  previewImg: {
+    width: '120px',
+    height: '120px',
+    objectFit: 'cover',
+    borderRadius: '10px',
+    border: '1.5px solid #cbd5e1',
+    flexShrink: 0,
+    display: 'block'
+  },
+  removeImgBtn: {
+    background: '#fee2e2',
+    color: '#dc2626',
+    border: 'none',
+    padding: '6px 12px',
+    borderRadius: '7px',
+    fontSize: '0.8rem',
+    fontWeight: 800,
+    cursor: 'pointer'
+  },
   selectBlue: {
     width: '100%',
     padding: '10px 12px',
@@ -689,15 +792,46 @@ const styles = {
   },
   productGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
-    gap: '14px'
+    gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))',
+    gap: '16px'
   },
   productCard: {
     background: '#f8fafc',
     border: '1.5px solid #e2e8f0',
     borderRadius: '12px',
-    padding: '16px',
+    overflow: 'hidden',
+    display: 'flex',
+    flexDirection: 'column',
     textAlign: 'left'
+  },
+  productImgWrap: {
+    width: '100%',
+    height: '160px',
+    backgroundColor: '#e2e8f0',
+    overflow: 'hidden',
+    flexShrink: 0
+  },
+  productImg: {
+    width: '100%',
+    height: '160px',
+    objectFit: 'cover',
+    display: 'block'
+  },
+  productImgPlaceholder: {
+    width: '100%',
+    height: '160px',
+    display: 'grid',
+    placeItems: 'center',
+    backgroundColor: '#e0f2fe',
+    color: '#0369a1',
+    fontSize: '0.9rem',
+    fontWeight: 800
+  },
+  productBody: {
+    padding: '14px 16px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '6px'
   },
   productBadge: {
     background: '#e0f2fe',
@@ -706,6 +840,25 @@ const styles = {
     fontWeight: 800,
     padding: '3px 8px',
     borderRadius: '6px'
+  },
+  productTitle: {
+    margin: '4px 0 0',
+    color: '#0f172a',
+    fontSize: '1rem',
+    wordBreak: 'break-word'
+  },
+  productPrice: {
+    margin: 0,
+    color: '#0284c7',
+    fontWeight: 900,
+    fontSize: '1.05rem'
+  },
+  productDesc: {
+    margin: 0,
+    color: '#475569',
+    fontSize: '0.84rem',
+    lineHeight: 1.45,
+    wordBreak: 'break-word'
   },
   deleteBtn: {
     background: '#fee2e2',
