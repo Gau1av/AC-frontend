@@ -90,6 +90,10 @@ export default function Home() {
   const [latestBlogs, setLatestBlogs] = useState([]);
   const [blogsLoading, setBlogsLoading] = useState(true);
 
+  // Partner Products State
+  const [partnerProducts, setPartnerProducts] = useState([]);
+  const [productsLoading, setProductsLoading] = useState(true);
+
   // Slider banner state
   const bannerImages = [banner1, banner2, banner3, banner4, banner5, banner6, banner7];
   const [currentSlide, setCurrentSlide] = useState(0);
@@ -141,6 +145,23 @@ export default function Home() {
     };
 
     fetchHomeBlogs();
+  }, []);
+
+  // Fetch public partner products for Home page
+  useEffect(() => {
+    const fetchPartnerProducts = async () => {
+      try {
+        setProductsLoading(true);
+        const res = await API.get("/api/partner/products/public");
+        setPartnerProducts(res.data?.data || []);
+      } catch (err) {
+        console.error("Home partner products fetch error:", err);
+      } finally {
+        setProductsLoading(false);
+      }
+    };
+
+    fetchPartnerProducts();
   }, []);
 
   const handlePrevSlide = () => {
@@ -316,15 +337,50 @@ export default function Home() {
         </button>
       </div>
 
-      {/* Image Slider */}
-      <section className="banner-slider-container">
-        <div className="banner-slider">
+      {/* FIXED-SIZE IMAGE SLIDER (FULL BANNER VISIBLE, NO CROPPING) */}
+      <section
+        className="banner-slider-container"
+        style={{
+          position: "relative",
+          width: "100%",
+          maxWidth: "100%",
+          height: "clamp(220px, 38vw, 460px)",
+          overflow: "hidden",
+          backgroundColor: "#0f172a"
+        }}
+      >
+        <div
+          className="banner-slider"
+          style={{ width: "100%", height: "100%", position: "relative" }}
+        >
           {bannerImages.map((img, index) => (
             <div
               key={index}
               className={`slide ${index === currentSlide ? "active" : ""}`}
+              style={{
+                position: "absolute",
+                inset: 0,
+                width: "100%",
+                height: "100%",
+                opacity: index === currentSlide ? 1 : 0,
+                transition: "opacity 0.6s ease",
+                pointerEvents: index === currentSlide ? "auto" : "none",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center"
+              }}
             >
-              <img src={img} alt={`Appliance Service Banner ${index + 1}`} />
+              <img
+                src={img}
+                alt={`Appliance Service Banner ${index + 1}`}
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "contain",
+                  objectPosition: "center",
+                  display: "block"
+                }}
+              />
             </div>
           ))}
         </div>
@@ -419,6 +475,154 @@ export default function Home() {
         </div>
       </section>
 
+      {/* Partner Products Showcase Section (Fixed Image Sizes) */}
+      <section
+        id="partner-products"
+        style={{
+          padding: "56px 24px",
+          maxWidth: "1200px",
+          margin: "0 auto",
+          width: "100%"
+        }}
+      >
+        <div className="section-heading">
+          <p className="tagline">GENUINE SPARE PARTS &amp; PACKAGES</p>
+          <h2>Products from Our Verified Partners</h2>
+          <p>Browse AC spare parts, motors, appliance components, and service packages listed by our partners.</p>
+        </div>
+
+        {productsLoading ? (
+          <div style={{ textAlign: "center", padding: "32px", color: "#64748b" }}>
+            Loading partner products...
+          </div>
+        ) : partnerProducts.length > 0 ? (
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
+              gap: "20px",
+              marginTop: "28px"
+            }}
+          >
+            {partnerProducts.map((item) => (
+              <div
+                key={item._id}
+                style={{
+                  background: "#ffffff",
+                  border: "1.5px solid #e2e8f0",
+                  borderRadius: "14px",
+                  overflow: "hidden",
+                  boxShadow: "0 6px 20px rgba(15, 23, 42, 0.05)",
+                  display: "flex",
+                  flexDirection: "column",
+                  textAlign: "left"
+                }}
+              >
+                {/* Fixed-size Image Container */}
+                <div
+                  style={{
+                    width: "100%",
+                    height: "180px",
+                    backgroundColor: "#e2e8f0",
+                    overflow: "hidden",
+                    flexShrink: 0
+                  }}
+                >
+                  {item.imageUrl ? (
+                    <img
+                      src={item.imageUrl}
+                      alt={item.name}
+                      style={{
+                        width: "100%",
+                        height: "180px",
+                        objectFit: "cover",
+                        display: "block"
+                      }}
+                    />
+                  ) : (
+                    <div
+                      style={{
+                        width: "100%",
+                        height: "180px",
+                        display: "grid",
+                        placeItems: "center",
+                        backgroundColor: "#e0f2fe",
+                        color: "#0369a1",
+                        fontSize: "0.9rem",
+                        fontWeight: 800
+                      }}
+                    >
+                      📦 No Photo
+                    </div>
+                  )}
+                </div>
+
+                {/* Card Body */}
+                <div
+                  style={{
+                    padding: "18px",
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "space-between",
+                    flex: 1
+                  }}
+                >
+                  <div>
+                    <span
+                      style={{
+                        display: "inline-block",
+                        background: "#e0f2fe",
+                        color: "#0369a1",
+                        fontSize: "0.75rem",
+                        fontWeight: 800,
+                        padding: "4px 10px",
+                        borderRadius: "999px",
+                        marginBottom: "10px"
+                      }}
+                    >
+                      {item.category}
+                    </span>
+
+                    <h3 style={{ margin: "0 0 6px", fontSize: "1.1rem", color: "#0f172a", wordBreak: "break-word" }}>
+                      {item.name}
+                    </h3>
+
+                    <p style={{ margin: "0 0 10px", fontSize: "1.2rem", fontWeight: 900, color: "#0284c7" }}>
+                      ₹{item.price}
+                    </p>
+
+                    {item.description && (
+                      <p style={{ margin: "0 0 12px", fontSize: "0.86rem", color: "#475569", lineHeight: 1.5, wordBreak: "break-word" }}>
+                        {item.description}
+                      </p>
+                    )}
+
+                    {item.partner?.city && (
+                      <p style={{ margin: "0 0 12px", fontSize: "0.78rem", color: "#64748b", fontWeight: 600 }}>
+                        📍 {item.partner.city} • {item.partner.fullName || item.partnerUserId}
+                      </p>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleOpenModalWithService(item.name)}
+                    className="service-book-btn"
+                    style={{ width: "100%", textAlign: "center", marginTop: "8px" }}
+                  >
+                    Inquire / Book Now →
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div style={{ textAlign: "center", padding: "28px", color: "#64748b" }}>
+            No partner products listed yet. Check back soon!
+          </div>
+        )}
+      </section>
+
       {/* About & Why Choose Us Section */}
       <section className="about" id="about">
         <div className="about-image">
@@ -460,7 +664,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* BLOGS SECTION ON HOME PAGE */}
+      {/* BLOGS SECTION ON HOME PAGE (Full Banner Visible, No Text Overlap) */}
       <section className="home-blogs-section">
         <div className="section-heading">
           <p className="tagline">EXPERT TIPS & GUIDES</p>
@@ -473,32 +677,99 @@ export default function Home() {
             Loading latest blogs...
           </div>
         ) : latestBlogs.length > 0 ? (
-          <div className="home-blog-grid">
+          <div
+            className="home-blog-grid"
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))",
+              gap: "24px",
+              alignItems: "stretch"
+            }}
+          >
             {latestBlogs.map((blog) => (
-              <article key={blog._id} className="home-blog-card">
-                <div className="home-blog-image-wrap">
+              <article
+                key={blog._id}
+                className="home-blog-card"
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  overflow: "hidden",
+                  borderRadius: "14px",
+                  background: "#ffffff",
+                  border: "1.5px solid #e2e8f0"
+                }}
+              >
+                {/* Fixed-size Blog Cover Image Container */}
+                <div
+                  className="home-blog-image-wrap"
+                  style={{
+                    position: "relative",
+                    width: "100%",
+                    height: "200px",
+                    overflow: "hidden",
+                    backgroundColor: "#0f172a",
+                    flexShrink: 0,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center"
+                  }}
+                >
                   {blog.imageUrl ? (
                     <img
                       src={getImageUrl ? getImageUrl(blog.imageUrl) : blog.imageUrl}
                       alt={blog.title}
                       className="home-blog-img"
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        objectFit: "contain",
+                        objectPosition: "center",
+                        display: "block"
+                      }}
                     />
                   ) : (
-                    <div className="home-blog-placeholder">❄️ Appliance Guide</div>
+                    <div
+                      className="home-blog-placeholder"
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        display: "grid",
+                        placeItems: "center",
+                        backgroundColor: "#e0f2fe",
+                        color: "#0369a1",
+                        fontWeight: 800
+                      }}
+                    >
+                      ❄️ Appliance Guide
+                    </div>
                   )}
                   <span className="home-blog-badge">{blog.category || "AC Repair"}</span>
                 </div>
 
-                <div className="home-blog-content">
+                {/* Blog Content Body (separated cleanly below image) */}
+                <div
+                  className="home-blog-content"
+                  style={{
+                    padding: "18px",
+                    display: "flex",
+                    flexDirection: "column",
+                    flex: 1,
+                    background: "#ffffff",
+                    position: "relative",
+                    zIndex: 1
+                  }}
+                >
                   <div className="home-blog-meta">
                     <span>👤 {blog.author || "Expert Tech"}</span>
                     <span>•</span>
                     <span>📅 {new Date(blog.createdAt).toLocaleDateString()}</span>
                   </div>
 
-                  <h3 className="home-blog-title">{blog.title}</h3>
+                  <h3 className="home-blog-title" style={{ wordBreak: "break-word" }}>
+                    {blog.title}
+                  </h3>
 
-                  <p className="home-blog-excerpt">
+                  <p className="home-blog-excerpt" style={{ wordBreak: "break-word", flex: 1 }}>
                     {blog.excerpt || (blog.content ? blog.content.substring(0, 100) + "..." : "")}
                   </p>
 
