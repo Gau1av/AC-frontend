@@ -87,6 +87,28 @@ const CATEGORIES = [
   { id: 'Multi-appliance Service', label: 'Multi-Appliance', icon: '🧰' }
 ];
 
+// Explicit high-contrast styles so typed text is clearly visible inside the modal
+const FIELD_LABEL_STYLE = {
+  color: '#1e293b',
+  fontWeight: 700,
+  fontSize: '0.88rem',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '6px'
+};
+
+const FIELD_INPUT_STYLE = {
+  color: '#0f172a',
+  backgroundColor: '#ffffff',
+  border: '1.5px solid #cbd5e1',
+  borderRadius: '8px',
+  padding: '10px 12px',
+  width: '100%',
+  boxSizing: 'border-box',
+  fontSize: '0.94rem',
+  outline: 'none'
+};
+
 export default function Partners() {
   const [partners, setPartners] = useState([]);
   const [partnersLoading, setPartnersLoading] = useState(true);
@@ -390,7 +412,9 @@ export default function Partners() {
               fontSize: '0.9rem',
               outline: 'none',
               width: '100%',
-              boxSizing: 'border-box'
+              boxSizing: 'border-box',
+              color: '#0f172a',
+              backgroundColor: '#ffffff'
             }}
           />
 
@@ -641,7 +665,15 @@ export default function Partners() {
           <div
             className="partner-modal-content"
             onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: '820px', maxHeight: '90vh', overflowY: 'auto', padding: '28px' }}
+            style={{
+              maxWidth: '820px',
+              maxHeight: '90vh',
+              overflowY: 'auto',
+              padding: '28px',
+              backgroundColor: '#ffffff',
+              color: '#0f172a',
+              borderRadius: '16px'
+            }}
           >
             <button
               type="button"
@@ -654,32 +686,96 @@ export default function Partners() {
 
             <div className="partner-form-intro" style={{ marginBottom: '20px', textAlign: 'left' }}>
               <p className="partners-eyebrow">GROW WITH OUR NETWORK</p>
-              <h2 id="list-business-title">Add your appliance service business</h2>
-              <p>Share your workshop details, pricing, and contact numbers. Verified listings appear in the directory.</p>
+              <h2 id="list-business-title" style={{ color: '#0f172a', margin: '4px 0 8px' }}>
+                Add your appliance service business
+              </h2>
+              <p style={{ color: '#475569', margin: 0 }}>
+                Share your workshop details, pricing, and contact numbers. Verified listings appear in the directory.
+              </p>
             </div>
 
-            <form className="partner-form" onSubmit={handleSubmit} style={{ margin: 0, boxShadow: 'none', border: 'none', padding: 0 }}>
+            <form
+              className="partner-form"
+              onSubmit={handleSubmit}
+              style={{
+                margin: 0,
+                boxShadow: 'none',
+                border: 'none',
+                padding: 0,
+                backgroundColor: '#ffffff',
+                color: '#0f172a'
+              }}
+            >
               <div className="partner-form-grid">
-                <label>Business name *
-                  <input required maxLength="120" value={form.businessName} onChange={(e) => setForm({ ...form, businessName: e.target.value })} />
+                <label style={FIELD_LABEL_STYLE}>
+                  Business name *
+                  <input
+                    required
+                    maxLength="120"
+                    value={form.businessName}
+                    onChange={(e) => setForm({ ...form, businessName: e.target.value })}
+                    style={FIELD_INPUT_STYLE}
+                  />
                 </label>
-                <label>Technician / owner name *
-                  <input required maxLength="100" value={form.ownerName} onChange={(e) => setForm({ ...form, ownerName: e.target.value })} />
+                <label style={FIELD_LABEL_STYLE}>
+                  Technician / owner name *
+                  <input
+                    required
+                    maxLength="100"
+                    value={form.ownerName}
+                    onChange={(e) => setForm({ ...form, ownerName: e.target.value })}
+                    style={FIELD_INPUT_STYLE}
+                  />
                 </label>
-                <label>Phone number *
-                  <input required type="tel" maxLength="20" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+                <label style={FIELD_LABEL_STYLE}>
+                  Phone number *
+                  <input
+                    required
+                    type="tel"
+                    maxLength="20"
+                    value={form.phone}
+                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                    style={FIELD_INPUT_STYLE}
+                  />
                 </label>
-                <label>Email
-                  <input type="email" maxLength="150" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                <label style={FIELD_LABEL_STYLE}>
+                  Email
+                  <input
+                    type="email"
+                    maxLength="150"
+                    value={form.email}
+                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    style={FIELD_INPUT_STYLE}
+                  />
                 </label>
-                <label>State *
-                  <input required maxLength="80" value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} />
+                <label style={FIELD_LABEL_STYLE}>
+                  State *
+                  <input
+                    required
+                    maxLength="80"
+                    value={form.state}
+                    onChange={(e) => setForm({ ...form, state: e.target.value })}
+                    style={FIELD_INPUT_STYLE}
+                  />
                 </label>
-                <label>City *
-                  <input required maxLength="80" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
+                <label style={FIELD_LABEL_STYLE}>
+                  City *
+                  <input
+                    required
+                    maxLength="80"
+                    value={form.city}
+                    onChange={(e) => setForm({ ...form, city: e.target.value })}
+                    style={FIELD_INPUT_STYLE}
+                  />
                 </label>
-                <label>Street address
-                  <input maxLength="200" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
+                <label style={FIELD_LABEL_STYLE}>
+                  Street address
+                  <input
+                    maxLength="200"
+                    value={form.address}
+                    onChange={(e) => setForm({ ...form, address: e.target.value })}
+                    style={FIELD_INPUT_STYLE}
+                  />
                 </label>
 
                 {/* 🔵 MULTI-SELECT SERVICE CATEGORY CHECKLIST DROPDOWN */}
@@ -840,24 +936,75 @@ export default function Partners() {
                   )}
                 </div>
 
-                <label>Years of experience
-                  <input type="number" min="0" max="80" value={form.experienceYears} onChange={(e) => setForm({ ...form, experienceYears: e.target.value })} />
+                <label style={FIELD_LABEL_STYLE}>
+                  Years of experience
+                  <input
+                    type="number"
+                    min="0"
+                    max="80"
+                    value={form.experienceYears}
+                    onChange={(e) => setForm({ ...form, experienceYears: e.target.value })}
+                    style={FIELD_INPUT_STYLE}
+                  />
                 </label>
-                <label>Service area
-                  <input maxLength="200" placeholder="Neighbourhoods or sectors served" value={form.serviceAreas} onChange={(e) => setForm({ ...form, serviceAreas: e.target.value })} />
+                <label style={FIELD_LABEL_STYLE}>
+                  Service area
+                  <input
+                    maxLength="200"
+                    placeholder="Neighbourhoods or sectors served"
+                    value={form.serviceAreas}
+                    onChange={(e) => setForm({ ...form, serviceAreas: e.target.value })}
+                    style={FIELD_INPUT_STYLE}
+                  />
                 </label>
-                <label>Working hours
-                  <input maxLength="100" placeholder="e.g. Mon–Sat, 9 am–7 pm" value={form.serviceHours} onChange={(e) => setForm({ ...form, serviceHours: e.target.value })} />
+                <label style={FIELD_LABEL_STYLE}>
+                  Working hours
+                  <input
+                    maxLength="100"
+                    placeholder="e.g. Mon–Sat, 9 am–7 pm"
+                    value={form.serviceHours}
+                    onChange={(e) => setForm({ ...form, serviceHours: e.target.value })}
+                    style={FIELD_INPUT_STYLE}
+                  />
                 </label>
-                <label>Typical price range
-                  <input maxLength="100" placeholder="e.g. Starting from ₹499" value={form.priceRange} onChange={(e) => setForm({ ...form, priceRange: e.target.value })} />
+                <label style={FIELD_LABEL_STYLE}>
+                  Typical price range
+                  <input
+                    maxLength="100"
+                    placeholder="e.g. Starting from ₹499"
+                    value={form.priceRange}
+                    onChange={(e) => setForm({ ...form, priceRange: e.target.value })}
+                    style={FIELD_INPUT_STYLE}
+                  />
                 </label>
-                <label className="partner-full-width">About your business *
-                  <textarea required rows="4" maxLength="1500" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Describe your background, specialty brands, and service warranties." />
+                <label className="partner-full-width" style={FIELD_LABEL_STYLE}>
+                  About your business *
+                  <textarea
+                    required
+                    rows="4"
+                    maxLength="1500"
+                    value={form.description}
+                    onChange={(e) => setForm({ ...form, description: e.target.value })}
+                    placeholder="Describe your background, specialty brands, and service warranties."
+                    style={FIELD_INPUT_STYLE}
+                  />
                 </label>
-                <label className="partner-full-width">Business photo (optional)
-                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleImageChange} />
-                  <small>Upload workshop or technician photo (JPG, PNG, or WEBP up to 5 MB). If skipped, a photo matching your selected service category is added automatically.</small>
+                <label className="partner-full-width" style={FIELD_LABEL_STYLE}>
+                  Business photo (optional)
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleImageChange}
+                    style={{
+                      ...FIELD_INPUT_STYLE,
+                      backgroundColor: '#f8fafc',
+                      border: '1.5px dashed #cbd5e1',
+                      padding: '8px'
+                    }}
+                  />
+                  <small style={{ color: '#475569', fontWeight: 500 }}>
+                    Upload workshop or technician photo (JPG, PNG, or WEBP up to 5 MB). If skipped, a photo matching your selected service category is added automatically.
+                  </small>
                 </label>
               </div>
 
@@ -876,7 +1023,9 @@ export default function Partners() {
               <button className="partners-primary-button" type="submit" disabled={submitting} style={{ border: 'none', cursor: 'pointer' }}>
                 {submitting ? 'Submitting…' : 'Submit for review'}
               </button>
-              <p className="partner-review-note">Your listing is verified by our team before publishing publicly.</p>
+              <p className="partner-review-note" style={{ color: '#475569' }}>
+                Your listing is verified by our team before publishing publicly.
+              </p>
             </form>
           </div>
         </div>
