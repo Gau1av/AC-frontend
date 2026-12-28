@@ -13,6 +13,38 @@ import banner6 from "../assets/7.jpeg";
 import banner7 from "../assets/8.jpeg";
 import logo from "../assets/logo.jpeg";
 
+// Service default images for technicians who didn't upload a photo
+import ac from "../assets/ac.jpg";
+import fan from "../assets/fan.webp";
+import washingMachine from "../assets/washing machine.avif";
+import refrigerator from "../assets/refrigerator.jpg";
+import motor from "../assets/motor.jpg";
+import microwave from "../assets/micro wave.avif";
+import houseWiring from "../assets/house wiring.webp";
+import preventiveMaintenance from "../assets/preventive maintenance.webp";
+
+const CATEGORY_DEFAULT_IMAGES = {
+  "AC Repair & Service": ac,
+  "Refrigerator Repair": refrigerator,
+  "Washing Machine Repair": washingMachine,
+  "Motor Repair & Rewinding": motor,
+  "Fan Repair & Installation": fan,
+  "House Wiring": houseWiring,
+  "All Electric Works": logo,
+  "Microwave Repair": microwave,
+  "Preventive Maintenance": preventiveMaintenance,
+  "Multi-appliance Service": logo,
+  "Other Home Appliances": logo
+};
+
+const getTechnicianImage = (serviceCategory, uploadedUrl) => {
+  if (uploadedUrl) {
+    return uploadedUrl.startsWith("data:") ? uploadedUrl : getImageUrl(uploadedUrl);
+  }
+  const firstCat = (serviceCategory || "").split(",")[0].trim();
+  return CATEGORY_DEFAULT_IMAGES[firstCat] || logo;
+};
+
 // 29 States & UT fixed list
 const INDIAN_STATES = [
   "Andhra Pradesh",
@@ -94,6 +126,10 @@ export default function Home() {
   const [partnerProducts, setPartnerProducts] = useState([]);
   const [productsLoading, setProductsLoading] = useState(true);
 
+  // Technicians / Partners State
+  const [technicians, setTechnicians] = useState([]);
+  const [techLoading, setTechLoading] = useState(true);
+
   // Slider banner state
   const bannerImages = [banner1, banner2, banner3, banner4, banner5, banner6, banner7];
   const [currentSlide, setCurrentSlide] = useState(0);
@@ -164,6 +200,23 @@ export default function Home() {
     fetchPartnerProducts();
   }, []);
 
+  // Fetch approved Technicians / Partners for Home page
+  useEffect(() => {
+    const fetchTechnicians = async () => {
+      try {
+        setTechLoading(true);
+        const res = await API.get("/api/businesses");
+        setTechnicians(res.data?.data || []);
+      } catch (err) {
+        console.error("Home technicians fetch error:", err);
+      } finally {
+        setTechLoading(false);
+      }
+    };
+
+    fetchTechnicians();
+  }, []);
+
   const handlePrevSlide = () => {
     setCurrentSlide((prev) => (prev === 0 ? bannerImages.length - 1 : prev - 1));
   };
@@ -214,6 +267,9 @@ export default function Home() {
       description: "Routine checkups and servicing for optimal cooling, power efficiency, and long appliance life."
     }
   ];
+
+  // Show max 5 technicians on Home page; rest are on /partners
+  const homeTechnicians = technicians.slice(0, 5);
 
   const handleInputChange = (e) => {
     setFormData({
@@ -318,6 +374,7 @@ export default function Home() {
           <Link to="/services">Services</Link>
           <Link to="/about">About</Link>
           <Link to="/contact">Contact</Link>
+          <Link to="/partners">Technicians</Link>
           <Link to="/partner/signup">Partners</Link>
           <Link to="/blog">Blog</Link>
           <Link to="/admin/dashboard" className="admin-link">Admin Portal</Link>
@@ -448,7 +505,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Services Grid Section */}
+      {/* Services Grid Section (ICONS CENTERED) */}
       <section className="services" id="services">
         <div className="section-heading">
           <p className="tagline">OUR SERVICES</p>
@@ -460,18 +517,166 @@ export default function Home() {
 
         <div className="service-grid">
           {services.map((service, index) => (
-            <div className="service-card" key={index}>
-              <div className="service-icon">{service.icon}</div>
+            <div
+              className="service-card"
+              key={index}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                textAlign: "center"
+              }}
+            >
+              <div
+                className="service-icon"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  margin: "0 auto 14px"
+                }}
+              >
+                {service.icon}
+              </div>
               <h3>{service.title}</h3>
               <p>{service.description}</p>
               <button
                 onClick={() => handleOpenModalWithService(service.title)}
                 className="service-book-btn"
+                style={{ marginTop: "auto" }}
               >
                 Book Now →
               </button>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* OUR TECHNICIANS SECTION (SHOW 5 ON HOME) */}
+      <section
+        id="our-technicians"
+        style={{
+          padding: "56px 24px",
+          maxWidth: "1200px",
+          margin: "0 auto",
+          width: "100%"
+        }}
+      >
+        <div className="section-heading">
+          <p className="tagline">OUR TECHNICIANS</p>
+          <h2>Meet Our Verified Technicians &amp; Partners</h2>
+          <p>Trusted specialists ready for doorstep AC, fridge, washing machine, motor, and electrical repairs.</p>
+        </div>
+
+        {/* Technician Cards (Max 5 on Home) */}
+        {techLoading ? (
+          <div style={{ textAlign: "center", padding: "32px", color: "#64748b" }}>
+            Loading technicians...
+          </div>
+        ) : homeTechnicians.length > 0 ? (
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))",
+              gap: "20px",
+              marginTop: "28px"
+            }}
+          >
+            {homeTechnicians.map((tech) => (
+              <div
+                key={tech._id}
+                style={{
+                  background: "#ffffff",
+                  border: "1.5px solid #e2e8f0",
+                  borderRadius: "14px",
+                  overflow: "hidden",
+                  boxShadow: "0 6px 20px rgba(15, 23, 42, 0.05)",
+                  display: "flex",
+                  flexDirection: "column",
+                  textAlign: "left"
+                }}
+              >
+                <div
+                  style={{
+                    width: "100%",
+                    height: "170px",
+                    backgroundColor: "#e2e8f0",
+                    overflow: "hidden",
+                    flexShrink: 0
+                  }}
+                >
+                  <img
+                    src={getTechnicianImage(tech.serviceCategory, tech.imageUrl)}
+                    alt={tech.businessName || tech.ownerName}
+                    style={{
+                      width: "100%",
+                      height: "170px",
+                      objectFit: "cover",
+                      display: "block"
+                    }}
+                  />
+                </div>
+
+                <div
+                  style={{
+                    padding: "16px",
+                    display: "flex",
+                    flexDirection: "column",
+                    flex: 1,
+                    gap: "6px"
+                  }}
+                >
+                  <span
+                    style={{
+                      display: "inline-block",
+                      alignSelf: "flex-start",
+                      background: "#e0f2fe",
+                      color: "#0369a1",
+                      fontSize: "0.72rem",
+                      fontWeight: 800,
+                      padding: "3px 9px",
+                      borderRadius: "999px"
+                    }}
+                  >
+                    {(tech.serviceCategory || "Service").split(",")[0].trim()}
+                  </span>
+
+                  <h3 style={{ margin: "2px 0 0", fontSize: "1.05rem", color: "#0f172a" }}>
+                    {tech.businessName}
+                  </h3>
+                  <p style={{ margin: 0, fontSize: "0.86rem", color: "#334155", fontWeight: 600 }}>
+                    👤 {tech.ownerName}
+                  </p>
+                  <p style={{ margin: 0, fontSize: "0.82rem", color: "#64748b" }}>
+                    📍 {[tech.city, tech.state].filter(Boolean).join(", ")}
+                  </p>
+                  {tech.experienceYears > 0 && (
+                    <p style={{ margin: 0, fontSize: "0.8rem", color: "#0284c7", fontWeight: 700 }}>
+                      ⭐ {tech.experienceYears} years experience
+                    </p>
+                  )}
+
+                  <Link
+                    to="/partners"
+                    className="service-book-btn"
+                    style={{ width: "100%", textAlign: "center", marginTop: "auto", paddingTop: "10px", boxSizing: "border-box" }}
+                  >
+                    View Profile →
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div style={{ textAlign: "center", padding: "32px", color: "#64748b" }}>
+            No technicians listed yet.
+          </div>
+        )}
+
+        <div style={{ textAlign: "center", marginTop: "32px" }}>
+          <Link to="/partners" className="home-blog-view-all">
+            View All Technicians ({technicians.length}) →
+          </Link>
         </div>
       </section>
 
@@ -1046,6 +1251,7 @@ export default function Home() {
             <Link to="/services">Services</Link>
             <Link to="/about">About Us</Link>
             <Link to="/contact">Contact</Link>
+            <Link to="/partners">Technicians</Link>
             <Link to="/partner/signup">Partners</Link>
             <Link to="/blog">Blog</Link>
           </div>
