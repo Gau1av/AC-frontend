@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+
+# Prevent indexing of private admin and partner dashboards
+Disallow: /admin/
+Disallow: /partner/dashboard
+Disallow: /partner/login
+Disallow: /partner/signup
+
+Sitemap: https://acsevaindia.com/sitemap.xml
