@@ -13,7 +13,8 @@ import {
   RadialLinearScale,
   Title,
   Tooltip,
-  Legend
+  Legend,
+  Filler
 } from 'chart.js';
 import * as XLSX from 'xlsx';
 import { STATE_CITY_DATA, APPLIANCE_SERVICES } from '../data/locationData';
@@ -29,7 +30,8 @@ ChartJS.register(
   RadialLinearScale,
   Title,
   Tooltip,
-  Legend
+  Legend,
+  Filler
 );
 
 export default function AdminDashboard() {
@@ -80,6 +82,8 @@ export default function AdminDashboard() {
   const [businessSearch, setBusinessSearch] = useState('');
   const [isBusinessModalOpen, setIsBusinessModalOpen] = useState(false);
   const [viewBusiness, setViewBusiness] = useState(null);
+  const [editingBusiness, setEditingBusiness] = useState(null);
+  const [savingBusinessEdit, setSavingBusinessEdit] = useState(false);
   const [newBusiness, setNewBusiness] = useState({
     businessName: '',
     ownerName: '',
@@ -178,6 +182,7 @@ export default function AdminDashboard() {
   }, [navigate]);
 
   const canAccess = (section) => permissions?.includes(section) || false;
+  const isOwner = role === 'owner';
 
   const getRoleBadge = (roleName) => {
     switch (roleName?.toLowerCase()) {
@@ -381,23 +386,25 @@ export default function AdminDashboard() {
   useEffect(() => {
     if (permissions) {
       if (canAccess('inquiries')) fetchStats();
-      fetchPartnerAccounts();
-      fetchPartnerProducts();
+      if (role === 'owner') {
+        fetchPartnerAccounts();
+        fetchPartnerProducts();
+      }
     }
     // eslint-disable-next-line
-  }, [permissions]);
+  }, [permissions, role]);
 
   useEffect(() => {
     if (activeTab === 'dashboard' && canAccess('inquiries')) fetchInquiries();
     else if (activeTab === 'businesses' && canAccess('businesses')) fetchBusinesses();
-    else if (activeTab === 'partnerAccounts') fetchPartnerAccounts();
-    else if (activeTab === 'partnerProducts') fetchPartnerProducts();
+    else if (activeTab === 'partnerAccounts' && isOwner) fetchPartnerAccounts();
+    else if (activeTab === 'partnerProducts' && isOwner) fetchPartnerProducts();
     else if (activeTab === 'blogs' && canAccess('blogs')) fetchBlogs();
     else if (activeTab === 'reports' && canAccess('reports')) fetchReports();
     else if (activeTab === 'comments' && canAccess('comments')) fetchComments();
     else if (activeTab === 'subscribers' && canAccess('subscribers')) fetchSubscribers();
     // eslint-disable-next-line
-  }, [sidebarFilters, search, businessSearch, blogSearch, blogStatusFilter, activeTab, commentFilter, permissions]);
+  }, [sidebarFilters, search, businessSearch, blogSearch, blogStatusFilter, activeTab, commentFilter, permissions, isOwner]);
 
   useEffect(() => {
     if (canAccess('inquiries')) fetchAnalytics();
@@ -448,6 +455,7 @@ export default function AdminDashboard() {
   };
 
   const handleDeletePartnerAccount = async (id, userId) => {
+    if (!isOwner) return;
     if (!window.confirm(`Are you sure you want to delete Partner ID "${userId}"?`)) return;
     try {
       const res = await API.delete(`/api/admin/partner-accounts/${id}`);
@@ -515,6 +523,7 @@ export default function AdminDashboard() {
   };
 
   const handleDeletePartnerProduct = async (id, productName) => {
+    if (!isOwner) return;
     if (!window.confirm(`Are you sure you want to delete product "${productName}"?`)) return;
     try {
       const res = await API.delete(`/api/admin/partner-products/${id}`);
@@ -562,7 +571,44 @@ export default function AdminDashboard() {
     }
   };
 
+  const handleUpdateBusiness = async (e) => {
+    e.preventDefault();
+    if (!editingBusiness) return;
+    setSavingBusinessEdit(true);
+    try {
+      const res = await API.put(`/api/admin/businesses/${editingBusiness._id}`, {
+        businessName: editingBusiness.businessName,
+        ownerName: editingBusiness.ownerName,
+        phone: editingBusiness.phone,
+        email: editingBusiness.email,
+        state: editingBusiness.state,
+        city: editingBusiness.city,
+        serviceCategory: editingBusiness.serviceCategory,
+        priceRange: editingBusiness.priceRange,
+        experienceYears: editingBusiness.experienceYears,
+        serviceHours: editingBusiness.serviceHours,
+        serviceAreas: editingBusiness.serviceAreas,
+        description: editingBusiness.description,
+        isPaid: Boolean(editingBusiness.isPaid),
+        status: editingBusiness.status || 'Active'
+      });
+      if (res.data?.success) {
+        setBusinesses((prev) =>
+          prev.map((biz) => (biz._id === editingBusiness._id ? res.data.data : biz))
+        );
+        setEditingBusiness(null);
+        setActionStatus('Business booking updated successfully!');
+        setTimeout(() => setActionStatus(''), 3000);
+      }
+    } catch (err) {
+      alert(err.response?.data?.message || 'Error updating business');
+    } finally {
+      setSavingBusinessEdit(false);
+    }
+  };
+
   const handleDelete = async (id) => {
+    if (!isOwner) return;
     if (!window.confirm('Are you sure you want to delete this customer booking?')) return;
     try {
       const res = await API.delete(`/api/admin/inquiries/${id}`);
@@ -580,6 +626,7 @@ export default function AdminDashboard() {
   };
 
   const handleDeleteBusiness = async (id) => {
+    if (!isOwner) return;
     if (!window.confirm('Delete this business booking from directory?')) return;
     try {
       const res = await API.delete(`/api/admin/businesses/${id}`);
@@ -723,6 +770,7 @@ export default function AdminDashboard() {
   };
 
   const handleBlogDelete = async (id) => {
+    if (!isOwner) return;
     if (!window.confirm('Delete this blog post? Its comments will also be deleted.')) return;
     try {
       await API.delete(`/api/admin/blogs/${id}`);
@@ -870,6 +918,7 @@ export default function AdminDashboard() {
   };
 
   const handleCommentDelete = async (id) => {
+    if (!isOwner) return;
     if (!window.confirm('Delete this comment permanently?')) return;
     try {
       await API.delete(`/api/admin/comments/${id}`);
@@ -883,6 +932,7 @@ export default function AdminDashboard() {
 
   /* ---------- SUBSCRIBER HANDLERS ---------- */
   const handleSubscriberDelete = async (id) => {
+    if (!isOwner) return;
     if (!window.confirm('Remove this subscriber?')) return;
     try {
       await API.delete(`/api/newsletter/admin/${id}`);
@@ -1447,24 +1497,28 @@ export default function AdminDashboard() {
                 🏢 Business Bookings
               </button>
             )}
-            <button
-              className={`nav-btn ${activeTab === 'partnerAccounts' ? 'active' : ''}`}
-              onClick={() => {
-                setActiveTab('partnerAccounts');
-                fetchPartnerAccounts();
-              }}
-            >
-              🔑 Partner Accounts ({partnerAccounts.length})
-            </button>
-            <button
-              className={`nav-btn ${activeTab === 'partnerProducts' ? 'active' : ''}`}
-              onClick={() => {
-                setActiveTab('partnerProducts');
-                fetchPartnerProducts();
-              }}
-            >
-              📦 Partner Products ({partnerProducts.length})
-            </button>
+            {isOwner && (
+              <>
+                <button
+                  className={`nav-btn ${activeTab === 'partnerAccounts' ? 'active' : ''}`}
+                  onClick={() => {
+                    setActiveTab('partnerAccounts');
+                    fetchPartnerAccounts();
+                  }}
+                >
+                  🔑 Partner Accounts ({partnerAccounts.length})
+                </button>
+                <button
+                  className={`nav-btn ${activeTab === 'partnerProducts' ? 'active' : ''}`}
+                  onClick={() => {
+                    setActiveTab('partnerProducts');
+                    fetchPartnerProducts();
+                  }}
+                >
+                  📦 Partner Products ({partnerProducts.length})
+                </button>
+              </>
+            )}
             {canAccess('blogs') && (
               <button
                 className={`nav-btn ${activeTab === 'blogs' ? 'active' : ''}`}
@@ -1823,12 +1877,14 @@ export default function AdminDashboard() {
                               >
                                 👁 View Details
                               </button>
-                              <button
-                                className="admin-action-btn btn-delete"
-                                onClick={() => handleDelete(inq._id)}
-                              >
-                                🗑 Delete
-                              </button>
+                              {isOwner && (
+                                <button
+                                  className="admin-action-btn btn-delete"
+                                  onClick={() => handleDelete(inq._id)}
+                                >
+                                  🗑 Delete
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -1959,11 +2015,19 @@ export default function AdminDashboard() {
                                 👁 View Details
                               </button>
                               <button
-                                className="admin-action-btn btn-delete"
-                                onClick={() => handleDeleteBusiness(biz._id)}
+                                className="admin-action-btn btn-approve"
+                                onClick={() => setEditingBusiness({ ...biz })}
                               >
-                                🗑 Delete
+                                ✏ Edit
                               </button>
+                              {isOwner && (
+                                <button
+                                  className="admin-action-btn btn-delete"
+                                  onClick={() => handleDeleteBusiness(biz._id)}
+                                >
+                                  🗑 Delete
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -1977,8 +2041,8 @@ export default function AdminDashboard() {
             </>
           )}
 
-          {/* TAB: PARTNER ACCOUNTS (VIEW ID, PASSWORD, EDIT & DELETE) */}
-          {activeTab === 'partnerAccounts' && (
+          {/* TAB: PARTNER ACCOUNTS (OWNER ONLY) */}
+          {activeTab === 'partnerAccounts' && isOwner && (
             <div className="table-container">
               <table className="admin-table">
                 <thead>
@@ -2018,12 +2082,14 @@ export default function AdminDashboard() {
                             >
                               ✏ Edit
                             </button>
-                            <button
-                              className="admin-action-btn btn-delete"
-                              onClick={() => handleDeletePartnerAccount(acc._id, acc.userId)}
-                            >
-                              🗑 Delete
-                            </button>
+                            {isOwner && (
+                              <button
+                                className="admin-action-btn btn-delete"
+                                onClick={() => handleDeletePartnerAccount(acc._id, acc.userId)}
+                              >
+                                🗑 Delete
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -2040,8 +2106,8 @@ export default function AdminDashboard() {
             </div>
           )}
 
-          {/* TAB: PARTNER PRODUCTS (VIEW ALL, PHOTO, EDIT & DELETE) */}
-          {activeTab === 'partnerProducts' && (
+          {/* TAB: PARTNER PRODUCTS (OWNER ONLY) */}
+          {activeTab === 'partnerProducts' && isOwner && (
             <div className="table-container">
               <table className="admin-table">
                 <thead>
@@ -2096,12 +2162,14 @@ export default function AdminDashboard() {
                             >
                               ✏ Edit
                             </button>
-                            <button
-                              className="admin-action-btn btn-delete"
-                              onClick={() => handleDeletePartnerProduct(prod._id, prod.name)}
-                            >
-                              🗑 Delete
-                            </button>
+                            {isOwner && (
+                              <button
+                                className="admin-action-btn btn-delete"
+                                onClick={() => handleDeletePartnerProduct(prod._id, prod.name)}
+                              >
+                                🗑 Delete
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -2222,7 +2290,9 @@ export default function AdminDashboard() {
                                 </button>
                               )}
                               <button className="admin-action-btn btn-view" onClick={() => handleEditBlog(b)}>✏ Edit</button>
-                              <button className="admin-action-btn btn-delete" onClick={() => handleBlogDelete(b._id)}>🗑</button>
+                              {isOwner && (
+                                <button className="admin-action-btn btn-delete" onClick={() => handleBlogDelete(b._id)}>🗑</button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -2263,7 +2333,9 @@ export default function AdminDashboard() {
                           {c.status !== 'Approved' && (
                             <button className="admin-action-btn btn-approve" onClick={() => handleCommentStatus(c._id, 'Approved')}>✓ Approve</button>
                           )}
-                          <button className="admin-action-btn btn-delete" onClick={() => handleCommentDelete(c._id)}>🗑</button>
+                          {isOwner && (
+                            <button className="admin-action-btn btn-delete" onClick={() => handleCommentDelete(c._id)}>🗑</button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -2294,7 +2366,11 @@ export default function AdminDashboard() {
                       <td>{s.source}</td>
                       <td>{new Date(s.createdAt).toLocaleDateString()}</td>
                       <td>
-                        <button className="admin-action-btn btn-delete" onClick={() => handleSubscriberDelete(s._id)}>🗑 Remove</button>
+                        {isOwner ? (
+                          <button className="admin-action-btn btn-delete" onClick={() => handleSubscriberDelete(s._id)}>🗑 Remove</button>
+                        ) : (
+                          <span style={{ color: '#94a3b8', fontSize: '0.8rem' }}>Read-only</span>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -2323,8 +2399,143 @@ export default function AdminDashboard() {
         </div>
       </div>
 
+      {/* MODAL: EDIT BUSINESS BOOKING */}
+      {editingBusiness && (
+        <div className="modal-overlay" onClick={() => setEditingBusiness(null)}>
+          <div className="modal-box-left" onClick={(e) => e.stopPropagation()}>
+            <button className="modal-close" onClick={() => setEditingBusiness(null)}>✕</button>
+            <h3 style={{ margin: '0 0 16px', color: '#0f172a', textAlign: 'left' }}>✏ Edit Business Booking</h3>
+            <form onSubmit={handleUpdateBusiness}>
+              <div style={{ marginBottom: '12px' }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, marginBottom: '4px' }}>Business Name *</label>
+                <input
+                  type="text" required
+                  style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1.5px solid #cbd5e1' }}
+                  value={editingBusiness.businessName || ''}
+                  onChange={(e) => setEditingBusiness({ ...editingBusiness, businessName: e.target.value })}
+                />
+              </div>
+              <div style={{ marginBottom: '12px' }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, marginBottom: '4px' }}>Owner / Technician Name *</label>
+                <input
+                  type="text" required
+                  style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1.5px solid #cbd5e1' }}
+                  value={editingBusiness.ownerName || ''}
+                  onChange={(e) => setEditingBusiness({ ...editingBusiness, ownerName: e.target.value })}
+                />
+              </div>
+              <div style={{ marginBottom: '12px' }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, marginBottom: '4px' }}>Phone *</label>
+                <input
+                  type="tel" required
+                  style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1.5px solid #cbd5e1' }}
+                  value={editingBusiness.phone || ''}
+                  onChange={(e) => setEditingBusiness({ ...editingBusiness, phone: e.target.value })}
+                />
+              </div>
+              <div style={{ marginBottom: '12px' }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, marginBottom: '4px' }}>Email</label>
+                <input
+                  type="email"
+                  style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1.5px solid #cbd5e1' }}
+                  value={editingBusiness.email || ''}
+                  onChange={(e) => setEditingBusiness({ ...editingBusiness, email: e.target.value })}
+                />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '12px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, marginBottom: '4px' }}>State</label>
+                  <input
+                    type="text"
+                    style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1.5px solid #cbd5e1' }}
+                    value={editingBusiness.state || ''}
+                    onChange={(e) => setEditingBusiness({ ...editingBusiness, state: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, marginBottom: '4px' }}>City *</label>
+                  <input
+                    type="text" required
+                    style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1.5px solid #cbd5e1' }}
+                    value={editingBusiness.city || ''}
+                    onChange={(e) => setEditingBusiness({ ...editingBusiness, city: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div style={{ marginBottom: '12px' }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, marginBottom: '4px', color: '#0284c7' }}>Service Category *</label>
+                <input
+                  type="text" required
+                  style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1.5px solid #0284c7', background: '#eff6ff', color: '#0369a1', fontWeight: 700 }}
+                  value={editingBusiness.serviceCategory || ''}
+                  onChange={(e) => setEditingBusiness({ ...editingBusiness, serviceCategory: e.target.value })}
+                />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '12px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, marginBottom: '4px' }}>Price Range</label>
+                  <input
+                    type="text"
+                    style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1.5px solid #cbd5e1' }}
+                    value={editingBusiness.priceRange || ''}
+                    onChange={(e) => setEditingBusiness({ ...editingBusiness, priceRange: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, marginBottom: '4px' }}>Experience (Years)</label>
+                  <input
+                    type="number" min="0"
+                    style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1.5px solid #cbd5e1' }}
+                    value={editingBusiness.experienceYears ?? ''}
+                    onChange={(e) => setEditingBusiness({ ...editingBusiness, experienceYears: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '12px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, marginBottom: '4px' }}>Status</label>
+                  <select
+                    className="status-select-box"
+                    style={{ width: '100%', padding: '10px' }}
+                    value={editingBusiness.status || 'Active'}
+                    onChange={(e) => setEditingBusiness({ ...editingBusiness, status: e.target.value })}
+                  >
+                    <option value="Active">Active</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Inactive">Inactive</option>
+                    <option value="Suspended">Suspended</option>
+                  </select>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingTop: '22px' }}>
+                  <input
+                    type="checkbox"
+                    id="editBizPaid"
+                    checked={Boolean(editingBusiness.isPaid)}
+                    onChange={(e) => setEditingBusiness({ ...editingBusiness, isPaid: e.target.checked })}
+                    style={{ width: '18px', height: '18px', accentColor: '#10b981', cursor: 'pointer' }}
+                  />
+                  <label htmlFor="editBizPaid" style={{ fontSize: '0.86rem', fontWeight: 800, cursor: 'pointer' }}>Paid Vendor</label>
+                </div>
+              </div>
+              <div style={{ marginBottom: '18px' }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, marginBottom: '4px' }}>Description</label>
+                <textarea
+                  rows="3"
+                  style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1.5px solid #cbd5e1' }}
+                  value={editingBusiness.description || ''}
+                  onChange={(e) => setEditingBusiness({ ...editingBusiness, description: e.target.value })}
+                />
+              </div>
+              <button type="submit" disabled={savingBusinessEdit} className="btn-add-business" style={{ width: '100%', justifyContent: 'center' }}>
+                {savingBusinessEdit ? 'Saving...' : '💾 Save Business Changes'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* MODAL: EDIT PARTNER ACCOUNT */}
-      {editingPartnerAccount && (
+      {editingPartnerAccount && isOwner && (
         <div className="modal-overlay" onClick={() => setEditingPartnerAccount(null)}>
           <div className="modal-box-left" onClick={(e) => e.stopPropagation()}>
             <button className="modal-close" onClick={() => setEditingPartnerAccount(null)}>✕</button>
@@ -2405,7 +2616,7 @@ export default function AdminDashboard() {
       )}
 
       {/* MODAL: EDIT PARTNER PRODUCT (WITH PHOTO PREVIEW & UPLOAD) */}
-      {editingPartnerProduct && (
+      {editingPartnerProduct && isOwner && (
         <div className="modal-overlay" onClick={() => setEditingPartnerProduct(null)}>
           <div className="modal-box-left" onClick={(e) => e.stopPropagation()}>
             <button className="modal-close" onClick={() => setEditingPartnerProduct(null)}>✕</button>
@@ -2575,14 +2786,16 @@ export default function AdminDashboard() {
               >
                 ⏳ Mark Pending
               </button>
-              <button
-                type="button"
-                className="admin-action-btn btn-delete"
-                style={{ padding: '10px 18px', fontSize: '0.88rem' }}
-                onClick={() => handleDelete(viewItem._id)}
-              >
-                🗑 Delete Booking
-              </button>
+              {isOwner && (
+                <button
+                  type="button"
+                  className="admin-action-btn btn-delete"
+                  style={{ padding: '10px 18px', fontSize: '0.88rem' }}
+                  onClick={() => handleDelete(viewItem._id)}
+                >
+                  🗑 Delete Booking
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -2645,14 +2858,16 @@ export default function AdminDashboard() {
               >
                 🚫 Suspend
               </button>
-              <button
-                type="button"
-                className="admin-action-btn btn-delete"
-                style={{ padding: '10px 18px', fontSize: '0.88rem' }}
-                onClick={() => handleDeleteBusiness(viewBusiness._id)}
-              >
-                🗑 Delete Business
-              </button>
+              {isOwner && (
+                <button
+                  type="button"
+                  className="admin-action-btn btn-delete"
+                  style={{ padding: '10px 18px', fontSize: '0.88rem' }}
+                  onClick={() => handleDeleteBusiness(viewBusiness._id)}
+                >
+                  🗑 Delete Business
+                </button>
+              )}
             </div>
           </div>
         </div>
