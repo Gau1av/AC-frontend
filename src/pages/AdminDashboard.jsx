@@ -57,6 +57,10 @@ export default function AdminDashboard() {
   /* ---------- PARTNER ACCOUNTS & PRODUCTS STATE ---------- */
   const [partnerAccounts, setPartnerAccounts] = useState([]);
   const [partnerProducts, setPartnerProducts] = useState([]);
+  const [editingPartnerAccount, setEditingPartnerAccount] = useState(null);
+  const [savingPartnerAccount, setSavingPartnerAccount] = useState(false);
+  const [editingPartnerProduct, setEditingPartnerProduct] = useState(null);
+  const [savingPartnerProduct, setSavingPartnerProduct] = useState(false);
 
   /* ---------- INQUIRY STATE ---------- */
   const [inquiries, setInquiries] = useState([]);
@@ -234,18 +238,26 @@ export default function AdminDashboard() {
   const fetchPartnerAccounts = async () => {
     try {
       const res = await API.get('/api/admin/partner-accounts');
-      setPartnerAccounts(res.data.data || []);
+      const list = Array.isArray(res.data) ? res.data : (res.data?.data || []);
+      setPartnerAccounts(list);
     } catch (err) {
-      console.error('Partner accounts fetch error:', err);
+      console.error('Partner accounts fetch error:', err.response?.status, err.response?.data || err.message);
+      setActionStatus(
+        `Partner Accounts Error: ${err.response?.data?.message || err.message} (${err.response?.status || 'Network'})`
+      );
     }
   };
 
   const fetchPartnerProducts = async () => {
     try {
       const res = await API.get('/api/admin/partner-products');
-      setPartnerProducts(res.data.data || []);
+      const list = Array.isArray(res.data) ? res.data : (res.data?.data || []);
+      setPartnerProducts(list);
     } catch (err) {
-      console.error('Partner products fetch error:', err);
+      console.error('Partner products fetch error:', err.response?.status, err.response?.data || err.message);
+      setActionStatus(
+        `Partner Products Error: ${err.response?.data?.message || err.message} (${err.response?.status || 'Network'})`
+      );
     }
   };
 
@@ -367,7 +379,11 @@ export default function AdminDashboard() {
 
   /* ---------- EFFECTS ---------- */
   useEffect(() => {
-    if (canAccess('inquiries')) fetchStats();
+    if (permissions) {
+      if (canAccess('inquiries')) fetchStats();
+      fetchPartnerAccounts();
+      fetchPartnerProducts();
+    }
     // eslint-disable-next-line
   }, [permissions]);
 
@@ -399,6 +415,38 @@ export default function AdminDashboard() {
     navigate('/admin/login');
   };
 
+  const handleUpdatePartnerAccount = async (e) => {
+    e.preventDefault();
+    if (!editingPartnerAccount) return;
+    setSavingPartnerAccount(true);
+    try {
+      const res = await API.put(
+        `/api/admin/partner-accounts/${editingPartnerAccount._id}`,
+        {
+          userId: editingPartnerAccount.userId,
+          password: editingPartnerAccount.password,
+          fullName: editingPartnerAccount.fullName,
+          phone: editingPartnerAccount.phone,
+          city: editingPartnerAccount.city,
+          serviceCategory: editingPartnerAccount.serviceCategory,
+          status: editingPartnerAccount.status || 'Active'
+        }
+      );
+      if (res.data?.success) {
+        setPartnerAccounts((prev) =>
+          prev.map((acc) => (acc._id === editingPartnerAccount._id ? res.data.data : acc))
+        );
+        setEditingPartnerAccount(null);
+        setActionStatus('Partner account updated successfully!');
+        setTimeout(() => setActionStatus(''), 3000);
+      }
+    } catch (err) {
+      alert(err.response?.data?.message || 'Error updating partner account');
+    } finally {
+      setSavingPartnerAccount(false);
+    }
+  };
+
   const handleDeletePartnerAccount = async (id, userId) => {
     if (!window.confirm(`Are you sure you want to delete Partner ID "${userId}"?`)) return;
     try {
@@ -410,6 +458,59 @@ export default function AdminDashboard() {
       }
     } catch (err) {
       alert(err.response?.data?.message || 'Error deleting partner account');
+    }
+  };
+
+  const handleEditProductImageChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!/image\/(jpeg|jpg|png|webp)/.test(file.type)) {
+      alert('Only JPG, PNG, or WEBP images are allowed.');
+      return;
+    }
+    if (file.size > 3 * 1024 * 1024) {
+      alert('Image size must be under 3MB.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setEditingPartnerProduct((prev) => ({
+        ...prev,
+        imageUrl: reader.result
+      }));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleUpdatePartnerProduct = async (e) => {
+    e.preventDefault();
+    if (!editingPartnerProduct) return;
+    setSavingPartnerProduct(true);
+    try {
+      const res = await API.put(
+        `/api/admin/partner-products/${editingPartnerProduct._id}`,
+        {
+          name: editingPartnerProduct.name,
+          category: editingPartnerProduct.category,
+          price: Number(editingPartnerProduct.price),
+          description: editingPartnerProduct.description,
+          imageUrl: editingPartnerProduct.imageUrl || ''
+        }
+      );
+      if (res.data?.success) {
+        setPartnerProducts((prev) =>
+          prev.map((p) => (p._id === editingPartnerProduct._id ? res.data.data : p))
+        );
+        setEditingPartnerProduct(null);
+        setActionStatus('Partner product updated successfully!');
+        setTimeout(() => setActionStatus(''), 3000);
+      }
+    } catch (err) {
+      alert(err.response?.data?.message || 'Error updating partner product');
+    } finally {
+      setSavingPartnerProduct(false);
     }
   };
 
@@ -978,7 +1079,6 @@ export default function AdminDashboard() {
           font-size: 0.82rem; outline: none; cursor: pointer; font-weight: 600; text-align: left;
         }
 
-        /* SOLID BLUE ACCENT FOR SELECT CATEGORY */
         .select-category-blue {
           background: #eff6ff !important;
           color: #0369a1 !important;
@@ -1014,7 +1114,6 @@ export default function AdminDashboard() {
           font-size: 0.88rem; display: flex; align-items: center; justify-content: center; gap: 8px;
         }
 
-        /* MAIN CONTENT AREA */
         .main-content-layout {
           flex: 1;
           display: flex;
@@ -1226,7 +1325,6 @@ export default function AdminDashboard() {
         .page-btn.active { background: #0284c7; border-color: #0284c7; color: #ffffff; }
         .page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
-        /* MODAL STYLES (LEFT ALIGNED) */
         .modal-overlay {
           position: fixed; inset: 0; background: rgba(15, 23, 42, 0.75);
           backdrop-filter: blur(4px); display: flex; align-items: center;
@@ -1356,7 +1454,7 @@ export default function AdminDashboard() {
                 fetchPartnerAccounts();
               }}
             >
-              🔑 Partner Accounts
+              🔑 Partner Accounts ({partnerAccounts.length})
             </button>
             <button
               className={`nav-btn ${activeTab === 'partnerProducts' ? 'active' : ''}`}
@@ -1365,7 +1463,7 @@ export default function AdminDashboard() {
                 fetchPartnerProducts();
               }}
             >
-              📦 Partner Products
+              📦 Partner Products ({partnerProducts.length})
             </button>
             {canAccess('blogs') && (
               <button
@@ -1547,7 +1645,7 @@ export default function AdminDashboard() {
 
           {actionStatus && (
             <div className="action-toast">
-              <span>✅</span>
+              <span>{actionStatus.includes('Error') ? '⚠️' : '✅'}</span>
               <span>{actionStatus}</span>
             </div>
           )}
@@ -1879,7 +1977,7 @@ export default function AdminDashboard() {
             </>
           )}
 
-          {/* TAB: PARTNER ACCOUNTS (VIEW ID, PASSWORD & DELETE) */}
+          {/* TAB: PARTNER ACCOUNTS (VIEW ID, PASSWORD, EDIT & DELETE) */}
           {activeTab === 'partnerAccounts' && (
             <div className="table-container">
               <table className="admin-table">
@@ -1891,8 +1989,9 @@ export default function AdminDashboard() {
                     <th>Phone</th>
                     <th>City</th>
                     <th>Service</th>
+                    <th>Status</th>
                     <th>Created</th>
-                    <th>Action</th>
+                    <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1905,20 +2004,33 @@ export default function AdminDashboard() {
                         <td>{acc.phone || '-'}</td>
                         <td>{acc.city || '-'}</td>
                         <td><span className="service-tag">{acc.serviceCategory}</span></td>
+                        <td>
+                          <span className={acc.status === 'Suspended' ? 'service-tag-draft' : 'service-tag'}>
+                            {acc.status || 'Active'}
+                          </span>
+                        </td>
                         <td>{new Date(acc.createdAt).toLocaleDateString()}</td>
                         <td>
-                          <button
-                            className="admin-action-btn btn-delete"
-                            onClick={() => handleDeletePartnerAccount(acc._id, acc.userId)}
-                          >
-                            🗑 Delete
-                          </button>
+                          <div className="action-btn-group">
+                            <button
+                              className="admin-action-btn btn-view"
+                              onClick={() => setEditingPartnerAccount({ ...acc })}
+                            >
+                              ✏ Edit
+                            </button>
+                            <button
+                              className="admin-action-btn btn-delete"
+                              onClick={() => handleDeletePartnerAccount(acc._id, acc.userId)}
+                            >
+                              🗑 Delete
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))
                   ) : (
                     <tr>
-                      <td colSpan="8" style={{ textAlign: 'center', padding: '30px', color: '#64748b' }}>
+                      <td colSpan="9" style={{ textAlign: 'center', padding: '30px', color: '#64748b' }}>
                         No partner accounts signed up yet.
                       </td>
                     </tr>
@@ -1928,12 +2040,13 @@ export default function AdminDashboard() {
             </div>
           )}
 
-          {/* TAB: PARTNER PRODUCTS (VIEW ALL & DELETE) */}
+          {/* TAB: PARTNER PRODUCTS (VIEW ALL, PHOTO, EDIT & DELETE) */}
           {activeTab === 'partnerProducts' && (
             <div className="table-container">
               <table className="admin-table">
                 <thead>
                   <tr>
+                    <th>Photo</th>
                     <th>Product Name</th>
                     <th>Category</th>
                     <th>Price</th>
@@ -1941,13 +2054,30 @@ export default function AdminDashboard() {
                     <th>Partner Info</th>
                     <th>Description</th>
                     <th>Added On</th>
-                    <th>Action</th>
+                    <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {partnerProducts.length > 0 ? (
                     partnerProducts.map((prod) => (
                       <tr key={prod._id}>
+                        <td>
+                          {prod.imageUrl ? (
+                            <img
+                              src={
+                                prod.imageUrl.startsWith('data:')
+                                  ? prod.imageUrl
+                                  : getImageUrl(prod.imageUrl)
+                              }
+                              alt={prod.name}
+                              style={{ width: 52, height: 42, objectFit: 'cover', borderRadius: 6, display: 'block' }}
+                            />
+                          ) : (
+                            <div style={{ width: 52, height: 42, background: '#e0f2fe', borderRadius: 6, display: 'grid', placeItems: 'center' }}>
+                              📦
+                            </div>
+                          )}
+                        </td>
                         <td><strong>{prod.name}</strong></td>
                         <td><span className="service-tag">{prod.category}</span></td>
                         <td style={{ color: '#0369a1', fontWeight: 800 }}>₹{prod.price}</td>
@@ -1959,18 +2089,26 @@ export default function AdminDashboard() {
                         <td style={{ maxWidth: 260 }}>{prod.description || '-'}</td>
                         <td>{new Date(prod.createdAt).toLocaleDateString()}</td>
                         <td>
-                          <button
-                            className="admin-action-btn btn-delete"
-                            onClick={() => handleDeletePartnerProduct(prod._id, prod.name)}
-                          >
-                            🗑 Delete
-                          </button>
+                          <div className="action-btn-group">
+                            <button
+                              className="admin-action-btn btn-view"
+                              onClick={() => setEditingPartnerProduct({ ...prod })}
+                            >
+                              ✏ Edit
+                            </button>
+                            <button
+                              className="admin-action-btn btn-delete"
+                              onClick={() => handleDeletePartnerProduct(prod._id, prod.name)}
+                            >
+                              🗑 Delete
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))
                   ) : (
                     <tr>
-                      <td colSpan="8" style={{ textAlign: 'center', padding: '30px', color: '#64748b' }}>
+                      <td colSpan="9" style={{ textAlign: 'center', padding: '30px', color: '#64748b' }}>
                         No partner products added yet.
                       </td>
                     </tr>
@@ -2184,6 +2322,196 @@ export default function AdminDashboard() {
           )}
         </div>
       </div>
+
+      {/* MODAL: EDIT PARTNER ACCOUNT */}
+      {editingPartnerAccount && (
+        <div className="modal-overlay" onClick={() => setEditingPartnerAccount(null)}>
+          <div className="modal-box-left" onClick={(e) => e.stopPropagation()}>
+            <button className="modal-close" onClick={() => setEditingPartnerAccount(null)}>✕</button>
+            <h3 style={{ margin: '0 0 16px', color: '#0f172a', textAlign: 'left' }}>✏ Edit Partner Account</h3>
+            <form onSubmit={handleUpdatePartnerAccount}>
+              <div style={{ marginBottom: '12px' }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, marginBottom: '4px' }}>Unique User ID *</label>
+                <input
+                  type="text" required
+                  style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1.5px solid #cbd5e1' }}
+                  value={editingPartnerAccount.userId || ''}
+                  onChange={(e) => setEditingPartnerAccount({ ...editingPartnerAccount, userId: e.target.value })}
+                />
+              </div>
+              <div style={{ marginBottom: '12px' }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, marginBottom: '4px' }}>Password *</label>
+                <input
+                  type="text" required
+                  style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1.5px solid #cbd5e1' }}
+                  value={editingPartnerAccount.password || ''}
+                  onChange={(e) => setEditingPartnerAccount({ ...editingPartnerAccount, password: e.target.value })}
+                />
+              </div>
+              <div style={{ marginBottom: '12px' }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, marginBottom: '4px' }}>Full Name</label>
+                <input
+                  type="text"
+                  style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1.5px solid #cbd5e1' }}
+                  value={editingPartnerAccount.fullName || ''}
+                  onChange={(e) => setEditingPartnerAccount({ ...editingPartnerAccount, fullName: e.target.value })}
+                />
+              </div>
+              <div style={{ marginBottom: '12px' }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, marginBottom: '4px' }}>Phone</label>
+                <input
+                  type="text"
+                  style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1.5px solid #cbd5e1' }}
+                  value={editingPartnerAccount.phone || ''}
+                  onChange={(e) => setEditingPartnerAccount({ ...editingPartnerAccount, phone: e.target.value })}
+                />
+              </div>
+              <div style={{ marginBottom: '12px' }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, marginBottom: '4px' }}>City</label>
+                <input
+                  type="text"
+                  style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1.5px solid #cbd5e1' }}
+                  value={editingPartnerAccount.city || ''}
+                  onChange={(e) => setEditingPartnerAccount({ ...editingPartnerAccount, city: e.target.value })}
+                />
+              </div>
+              <div style={{ marginBottom: '12px' }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, marginBottom: '4px' }}>Service Category</label>
+                <input
+                  type="text"
+                  style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1.5px solid #cbd5e1' }}
+                  value={editingPartnerAccount.serviceCategory || ''}
+                  onChange={(e) => setEditingPartnerAccount({ ...editingPartnerAccount, serviceCategory: e.target.value })}
+                />
+              </div>
+              <div style={{ marginBottom: '18px' }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, marginBottom: '4px' }}>Account Status</label>
+                <select
+                  className="status-select-box"
+                  style={{ width: '100%', padding: '10px' }}
+                  value={editingPartnerAccount.status || 'Active'}
+                  onChange={(e) => setEditingPartnerAccount({ ...editingPartnerAccount, status: e.target.value })}
+                >
+                  <option value="Active">Active</option>
+                  <option value="Suspended">Suspended</option>
+                </select>
+              </div>
+              <button type="submit" disabled={savingPartnerAccount} className="btn-add-booking" style={{ width: '100%', justifyContent: 'center' }}>
+                {savingPartnerAccount ? 'Saving...' : '💾 Save Partner Changes'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: EDIT PARTNER PRODUCT (WITH PHOTO PREVIEW & UPLOAD) */}
+      {editingPartnerProduct && (
+        <div className="modal-overlay" onClick={() => setEditingPartnerProduct(null)}>
+          <div className="modal-box-left" onClick={(e) => e.stopPropagation()}>
+            <button className="modal-close" onClick={() => setEditingPartnerProduct(null)}>✕</button>
+            <h3 style={{ margin: '0 0 16px', color: '#0f172a', textAlign: 'left' }}>✏ Edit Partner Product</h3>
+            <form onSubmit={handleUpdatePartnerProduct}>
+              <div style={{ marginBottom: '12px' }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, marginBottom: '4px' }}>Product Name *</label>
+                <input
+                  type="text" required
+                  style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1.5px solid #cbd5e1' }}
+                  value={editingPartnerProduct.name || ''}
+                  onChange={(e) => setEditingPartnerProduct({ ...editingPartnerProduct, name: e.target.value })}
+                />
+              </div>
+              <div style={{ marginBottom: '12px' }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, marginBottom: '4px' }}>Category *</label>
+                <input
+                  type="text" required
+                  style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1.5px solid #cbd5e1' }}
+                  value={editingPartnerProduct.category || ''}
+                  onChange={(e) => setEditingPartnerProduct({ ...editingPartnerProduct, category: e.target.value })}
+                />
+              </div>
+              <div style={{ marginBottom: '12px' }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, marginBottom: '4px' }}>Price (₹) *</label>
+                <input
+                  type="number" required min="0"
+                  style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1.5px solid #cbd5e1' }}
+                  value={editingPartnerProduct.price ?? ''}
+                  onChange={(e) => setEditingPartnerProduct({ ...editingPartnerProduct, price: e.target.value })}
+                />
+              </div>
+
+              <div style={{ marginBottom: '12px' }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, marginBottom: '6px' }}>
+                  Product Photo (Optional, JPG/PNG/WEBP under 3MB)
+                </label>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/jpg,image/png,image/webp"
+                  onChange={handleEditProductImageChange}
+                  style={{
+                    width: '100%',
+                    padding: '8px 10px',
+                    borderRadius: '8px',
+                    border: '1.5px dashed #0284c7',
+                    backgroundColor: '#f0f9ff',
+                    fontSize: '0.84rem',
+                    cursor: 'pointer'
+                  }}
+                />
+                {editingPartnerProduct.imageUrl && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '10px' }}>
+                    <img
+                      src={
+                        editingPartnerProduct.imageUrl.startsWith('data:')
+                          ? editingPartnerProduct.imageUrl
+                          : getImageUrl(editingPartnerProduct.imageUrl)
+                      }
+                      alt="Product preview"
+                      style={{
+                        width: '100px',
+                        height: '100px',
+                        objectFit: 'cover',
+                        borderRadius: '8px',
+                        border: '1.5px solid #cbd5e1',
+                        flexShrink: 0,
+                        display: 'block'
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setEditingPartnerProduct({ ...editingPartnerProduct, imageUrl: '' })}
+                      style={{
+                        background: '#fee2e2',
+                        color: '#dc2626',
+                        border: 'none',
+                        padding: '6px 12px',
+                        borderRadius: '7px',
+                        fontSize: '0.8rem',
+                        fontWeight: 800,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      ✕ Remove Photo
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div style={{ marginBottom: '18px' }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, marginBottom: '4px' }}>Description</label>
+                <textarea
+                  rows="3"
+                  style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1.5px solid #cbd5e1' }}
+                  value={editingPartnerProduct.description || ''}
+                  onChange={(e) => setEditingPartnerProduct({ ...editingPartnerProduct, description: e.target.value })}
+                />
+              </div>
+              <button type="submit" disabled={savingPartnerProduct} className="btn-add-booking" style={{ width: '100%', justifyContent: 'center' }}>
+                {savingPartnerProduct ? 'Saving...' : '💾 Save Product Changes'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* MODAL: VIEW CUSTOMER BOOKING */}
       {viewItem && (
