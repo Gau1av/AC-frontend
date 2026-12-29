@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import API, { getImageUrl } from '../api';
 import logo from '../assets/logo.jpeg';
 import ac from '../assets/ac.jpg';
@@ -45,6 +45,17 @@ const ALL_SERVICE_OPTIONS = [
   'Multi-appliance Service',
   'Other Home Appliances'
 ];
+
+// Category alias mapping (helps auto-match labels from PartnerDashboard)
+const CATEGORY_ALIAS_MAP = {
+  'AC Services': 'AC Repair & Service',
+  'AC Repair': 'AC Repair & Service',
+  'Refrigerator': 'Refrigerator Repair',
+  'Washing Machine': 'Washing Machine Repair',
+  'Motor Repair': 'Motor Repair & Rewinding',
+  'Fan Repair': 'Fan Repair & Installation',
+  'Electric Works': 'All Electric Works'
+};
 
 // Automatic default photo mapping per service category
 const CATEGORY_DEFAULT_IMAGES = {
@@ -110,6 +121,7 @@ const FIELD_INPUT_STYLE = {
 };
 
 export default function Partners() {
+  const location = useLocation();
   const [partners, setPartners] = useState([]);
   const [partnersLoading, setPartnersLoading] = useState(true);
   const [partnersError, setPartnersError] = useState('');
@@ -135,6 +147,8 @@ export default function Partners() {
   // Partner Details Modal State
   const [selectedPartner, setSelectedPartner] = useState(null);
 
+  const isPartnerLoggedIn = Boolean(localStorage.getItem('partnerToken'));
+
   useEffect(() => {
     let active = true;
     API.get('/api/businesses')
@@ -152,6 +166,64 @@ export default function Partners() {
       active = false;
     };
   }, []);
+
+  // Auto-open Business Form modal & prefill data when coming from Partner Dashboard
+  useEffect(() => {
+    const shouldOpen =
+      location.hash === '#partner-form' ||
+      Boolean(location.state?.openBusinessForm);
+
+    if (!shouldOpen) return;
+
+    let prefill = location.state?.partnerPrefill || null;
+    if (!prefill) {
+      try {
+        const savedPartner = localStorage.getItem('partnerData');
+        if (savedPartner) {
+          const parsed = JSON.parse(savedPartner);
+          prefill = {
+            businessName: parsed.fullName || parsed.userId || '',
+            ownerName: parsed.fullName || '',
+            phone: parsed.phone || '',
+            city: parsed.city || '',
+            serviceCategory: parsed.serviceCategory || ''
+          };
+        }
+      } catch {
+        prefill = null;
+      }
+    }
+
+    if (prefill) {
+      const matchedCategories = prefill.serviceCategory
+        ? Array.from(
+            new Set(
+              prefill.serviceCategory
+                .split(',')
+                .map((s) => s.trim())
+                .map((cat) => CATEGORY_ALIAS_MAP[cat] || cat)
+                .filter((cat) => ALL_SERVICE_OPTIONS.includes(cat))
+            )
+          )
+        : [];
+
+      setForm((prev) => ({
+        ...prev,
+        businessName: prefill.businessName || prev.businessName,
+        ownerName: prefill.ownerName || prev.ownerName,
+        phone: prefill.phone || prev.phone,
+        city: prefill.city || prev.city,
+        serviceCategories:
+          matchedCategories.length > 0
+            ? matchedCategories
+            : prev.serviceCategories
+      }));
+    }
+
+    setMessage(null);
+    setIsCatDropdownOpen(false);
+    setIsFormOpen(true);
+  }, [location]);
 
   // Close category dropdown on outside click
   useEffect(() => {
@@ -348,6 +420,19 @@ export default function Partners() {
           <Link to="/partners" aria-current="page">Partners</Link>
           <Link to="/blog">Blog</Link>
           <Link to="/contact">Contact</Link>
+          <Link
+            to={isPartnerLoggedIn ? '/partner/dashboard' : '/partner/login'}
+            style={{
+              backgroundColor: '#0284c7',
+              color: '#ffffff',
+              padding: '7px 14px',
+              borderRadius: '8px',
+              fontWeight: 800,
+              textDecoration: 'none'
+            }}
+          >
+            {isPartnerLoggedIn ? 'My Dashboard' : 'Partner Login'}
+          </Link>
         </nav>
       </header>
 
@@ -653,7 +738,7 @@ export default function Partners() {
         </div>
       )}
 
-      {/* POPUP PARTNER REGISTRATION MODAL (OPENS ON "LIST YOUR BUSINESS" CLICK) */}
+      {/* POPUP PARTNER REGISTRATION MODAL (OPENS ON "LIST YOUR BUSINESS" CLICK OR #partner-form) */}
       {isFormOpen && (
         <div
           className="partner-modal-overlay"
@@ -778,7 +863,7 @@ export default function Partners() {
                   />
                 </label>
 
-                {/* 🔵 MULTI-SELECT SERVICE CATEGORY CHECKLIST DROPDOWN */}
+                {/* MULTI-SELECT SERVICE CATEGORY CHECKLIST DROPDOWN */}
                 <div ref={catDropdownRef} style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                   <span style={{ color: '#0284c7', fontWeight: 800, fontSize: '0.86rem' }}>
                     Service categories * (Select multiple)
