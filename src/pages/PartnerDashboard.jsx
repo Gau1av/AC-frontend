@@ -213,6 +213,17 @@ export default function PartnerDashboard() {
 
   if (!partner) return null;
 
+  const partnerDirectoryState = {
+    openBusinessForm: true,
+    partnerPrefill: {
+      businessName: partner.fullName || partner.userId || '',
+      ownerName: partner.fullName || '',
+      phone: partner.phone || '',
+      city: partner.city || '',
+      serviceCategory: partner.serviceCategory || ''
+    }
+  };
+
   return (
     <div style={styles.page}>
       {/* HEADER */}
@@ -327,7 +338,11 @@ export default function PartnerDashboard() {
             </div>
 
             <div style={{ marginTop: '24px', display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-              <Link to="/partners#partner-form" style={styles.primaryBtn}>
+              <Link
+                to="/partners#partner-form"
+                state={partnerDirectoryState}
+                style={styles.primaryBtn}
+              >
                 + List Your Business in Directory
               </Link>
               <button
